@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareSync – Doctor Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+  <link rel="shortcut icon" href="images/favicon.svg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/patients.js"></script>
+</head>
+<body>
+  <!-- Sidebar & Layout -->
+  <div class="d-flex" id="wrapper">
+    <nav class="bg-white" id="sidebar-wrapper">
+      <a href="index.html" style="text-decoration:none; display:flex; align-items:center;" class="sidebar-heading d-flex align-items-center"><img src="images/logo.svg" alt="CareSync" width="30" height="30" class="me-2">
+        <span class="fw-bold" style="color: var(--color-primary-dark);">CareSync EHR</span>
+      </a>
+      <div class="list-group list-group-flush mt-3">
+        <a href="dashboard.html" class="list-group-item list-group-item-action active"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
+        <a href="patients.html" class="list-group-item list-group-item-action"><i class="bi bi-people me-2"></i> Patients Directory</a>
+        <a href="appointments.html" class="list-group-item list-group-item-action"><i class="bi bi-calendar-check me-2"></i> Appointments</a>
+        <a href="patient-form.html" class="list-group-item list-group-item-action"><i class="bi bi-plus-circle me-2"></i> Add Patient</a>
+        <a href="index.html" class="list-group-item list-group-item-action"><i class="bi bi-house-door me-2"></i> Public Home</a>
+        <a href="auth.html#login" data-signout class="list-group-item list-group-item-action text-danger mt-4"><i class="bi bi-box-arrow-right me-2"></i> Sign Out</a>
+      </div>
+    </nav>
+
+    <!-- Page Content -->
+    <div id="page-content-wrapper" class="flex-grow-1">
+      <nav class="navbar navbar-expand-lg cs-navbar px-3">
+        <div class="container-fluid p-0">
+          <button class="btn btn-outline-secondary btn-sm" id="sidebarToggle"><i class="bi bi-list fs-5"></i></button>
+          <div class="d-flex align-items-center ms-3">
+            <span class="fw-bold text-dark fs-5">Clinical Dashboard</span>
+          </div>
+          <div class="ms-auto d-flex align-items-center gap-3">
+            <a href="patient-form.html" class="btn btn-primary btn-sm d-none d-sm-inline-flex align-items-center">
+              <i class="bi bi-plus-lg me-1"></i> New Patient
+            </a>
+            <div class="d-flex align-items-center ps-2 border-start">
+              <div class="bg-primary-light text-primary rounded-circle p-2 me-2 d-flex align-items-center justify-content-center" style="width:36px; height:36px;">
+                <i class="bi bi-person-fill"></i>
+              </div>
+              <div class="d-none d-md-block text-start">
+                <div class="fw-bold small lh-1 text-dark" data-doctor-name>Dr. Alexander Smith</div>
+                <small class="text-muted" style="font-size:0.75rem;" data-doctor-meta>Internal Medicine</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <div class="container-fluid py-4 px-md-4">
+        <!-- Physician Greeting Banner -->
+        <div class="card border-0 shadow-sm mb-4" style="background: linear-gradient(135deg, #102A43 0%, #1674DB 100%); color: #fff;">
+          <div class="card-body p-4 p-md-5">
+            <div class="row align-items-center">
+              <div class="col-lg-8">
+                <span class="badge bg-white text-primary mb-2 px-3 py-1 fw-bold" style="font-size:0.75rem;">Physician Session Active</span>
+                <h2 class="display-6 fw-bold mb-2 text-white">Good day, <span id="doctorName" data-doctor-greeting>Dr. Alexander Smith, MD</span></h2>
+                <p class="opacity-90 mb-4" style="max-width: 620px;">
+                  Overview of your assigned patient census, clinical indicators, and quick-action health record management.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                  <a href="patient-form.html" class="btn btn-light fw-bold" style="color: var(--color-primary);">
+                    <i class="bi bi-person-plus-fill me-1"></i> Register New Patient
+                  </a>
+                  <a href="patients.html" class="btn btn-outline-light">
+                    <i class="bi bi-people-fill me-1"></i> View Patient Directory
+                  </a>
+                </div>
+              </div>
+              <div class="col-lg-4 text-center text-lg-end d-none d-lg-block">
+                <i class="bi bi-hospital fs-1" style="font-size: 6rem !important; opacity: 0.2;"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Metric Stat Cards -->
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+              <div class="card-body p-3 d-flex align-items-center">
+                <div class="bg-primary-light text-primary p-3 rounded-3 me-3">
+                  <i class="bi bi-people-fill fs-3"></i>
+                </div>
+                <div>
+                  <div class="text-muted small fw-semibold text-uppercase" style="font-size: 0.725rem;">Assigned Patients</div>
+                  <h3 class="fw-bold mb-0 text-dark" id="totalPatients">0</h3>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+              <div class="card-body p-3 d-flex align-items-center">
+                <div class="p-3 rounded-3 me-3" style="background-color: #FEF3C7; color: #D97706;">
+                  <i class="bi bi-exclamation-octagon-fill fs-3"></i>
+                </div>
+                <div>
+                  <div class="text-muted small fw-semibold text-uppercase" style="font-size: 0.725rem;">Allergy Alerts</div>
+                  <h3 class="fw-bold mb-0 text-dark" id="allergyCount">0</h3>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+              <div class="card-body p-3 d-flex align-items-center">
+                <div class="p-3 rounded-3 me-3" style="background-color: #DCFCE7; color: #10B981;">
+                  <i class="bi bi-heart-pulse-fill fs-3"></i>
+                </div>
+                <div>
+                  <div class="text-muted small fw-semibold text-uppercase" style="font-size: 0.725rem;">Vitals Documented</div>
+                  <h3 class="fw-bold mb-0 text-dark" id="vitalsCount">0</h3>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+              <div class="card-body p-3 d-flex align-items-center">
+                <div class="p-3 rounded-3 me-3" style="background-color: #F1F5F9; color: var(--color-primary-dark);">
+                  <i class="bi bi-receipt fs-3"></i>
+                </div>
+                <div>
+                  <div class="text-muted small fw-semibold text-uppercase" style="font-size: 0.725rem;">Pending Billing</div>
+                  <h3 class="fw-bold mb-0 text-dark" id="pendingBillingCount">0</h3>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Records & Quick Search -->
+        <div class="row g-4">
+          <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+              <div class="card-header bg-white py-3 border-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="fw-bold mb-0 text-dark">Patient Record Quick Search</h5>
+                <div class="input-group" style="max-width: 340px;">
+                  <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                  <input type="text" class="form-control form-control-sm bg-light border-start-0" id="dashboardSearch" aria-label="Search patients by name or ID" data-shortcut-search autocomplete="off" placeholder="Name or ID, e.g. P003  (Ctrl + K)">
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="patientTable">
+                  <thead>
+                    <tr>
+                      <th class="ps-3">ID</th>
+                      <th>Patient Name</th>
+                      <th>Age / Gender</th>
+                      <th>Blood Group</th>
+                      <th>Billing</th>
+                      <th class="text-end pe-3">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dashboardTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-4">
+            <div class="card border-0 shadow-sm mb-4">
+              <div class="card-header bg-white py-3 border-0">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-history me-2 text-primary"></i>Latest EHR Updates</h5>
+              </div>
+              <ul class="list-group list-group-flush" id="recentPatientsList">
+                <!-- Dynamically populated -->
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/table-filters.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Toggle sidebar
+      const sidebarToggle = document.getElementById('sidebarToggle');
+      const wrapper = document.getElementById('wrapper');
+      if (sidebarToggle && wrapper) {
+        sidebarToggle.addEventListener('click', () => {
+          wrapper.classList.toggle('toggled');
+        });
+      }
+
+      // Column filters in every header (Action column excluded)
+      window.CSFilters.init(document.getElementById('patientTable'), {
+        columns: {
+          0: { example: 'P003' },
+          1: { example: 'Chen' },
+          2: { example: 'Female' },
+          3: { type: 'select', match: 'exact', options: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] },
+          4: { type: 'select', match: 'exact', options: ['Paid', 'Pending'] }
+        }
+      });
+
+      function updateDashboard(filterQuery = '') {
+        const patients = window.getAllPatients();
+
+        // Metric calculation
+        document.getElementById('totalPatients').textContent = patients.length;
+        
+        const allergyTotal = patients.filter(p => (p.allergies && p.allergies.length > 0) || (p.otherAllergies && p.otherAllergies.trim())).length;
+        document.getElementById('allergyCount').textContent = allergyTotal;
+
+        const vitalsTotal = patients.filter(p => p.vitals && p.vitals.trim().length > 0).length;
+        document.getElementById('vitalsCount').textContent = vitalsTotal;
+
+        const pendingBilling = patients.filter(p => p.billing && p.billing.status === 'Pending').length;
+        document.getElementById('pendingBillingCount').textContent = pendingBilling;
+
+        // Recent patient sidebar widget
+        const recentList = document.getElementById('recentPatientsList');
+        recentList.innerHTML = '';
+        const recentSubset = patients.slice(-4).reverse();
+        recentSubset.forEach(p => {
+          const li = document.createElement('li');
+          li.className = 'list-group-item d-flex justify-content-between align-items-center py-3';
+          li.innerHTML = `
+            <div class="d-flex align-items-center">
+              <div class="bg-primary-light text-primary p-2 rounded-circle me-2 d-flex align-items-center justify-content-center" style="width:32px; height:32px;">
+                <i class="bi bi-person-fill small"></i>
+              </div>
+              <div>
+                <div class="fw-semibold small">${p.firstName} ${p.lastName}</div>
+                <div class="text-muted" style="font-size:0.75rem;">${p.id} &bull; ${p.gender}</div>
+              </div>
+            </div>
+            <a href="patient-form.html?id=${p.id}" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size:0.75rem;">Edit</a>
+          `;
+          if (p.avatar && !/default-avatar\.svg/i.test(p.avatar)) {
+            // show the patient's saved photo instead of the generic icon
+            const box = li.querySelector('.rounded-circle');
+            const icon = box.innerHTML;
+            const img = document.createElement('img');
+            img.alt = 'Profile photo of ' + p.firstName + ' ' + p.lastName;
+            img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+            img.addEventListener('error', () => { box.innerHTML = icon; box.classList.remove('p-0', 'overflow-hidden'); box.classList.add('p-2'); });
+            img.src = p.avatar;
+            box.classList.remove('p-2');
+            box.classList.add('p-0', 'overflow-hidden');
+            box.innerHTML = '';
+            box.appendChild(img);
+          }
+          recentList.appendChild(li);
+        });
+
+        // Filter for table
+        const q = filterQuery.toLowerCase();
+        const filtered = patients.filter(p => 
+          p.firstName.toLowerCase().includes(q) ||
+          p.lastName.toLowerCase().includes(q) ||
+          p.id.toLowerCase().includes(q)
+        );
+
+        const tbody = document.getElementById('dashboardTableBody');
+        tbody.innerHTML = '';
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No records match your search criteria.</td></tr>';
+          return;
+        }
+
+        filtered.forEach(p => {
+          const age = window.calculateAge(p.dob);
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="ps-3 fw-bold text-primary">${p.id}</td>
+            <td>
+              <div class="fw-semibold">${p.firstName} ${p.lastName}</div>
+            </td>
+            <td>${age ? age + ' yrs' : 'N/A'} <span class="text-muted small">(${p.gender})</span></td>
+            <td><span class="badge bg-light text-dark border">${p.bloodGroup || 'N/A'}</span></td>
+            <td>
+              ${(p.billing && p.billing.status === 'Paid')
+                ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Paid</span>'
+                : '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Pending</span>'}
+            </td>
+            <td class="text-end pe-3">
+              <a href="patient-view.html?id=${p.id}" class="btn btn-sm btn-outline-primary me-1" title="View Patient Record"><i class="bi bi-eye"></i></a>
+              <a href="patient-form.html?id=${p.id}" class="btn btn-sm btn-primary" title="Edit Record"><i class="bi bi-pencil"></i></a>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.getElementById('dashboardSearch').addEventListener('input', (e) => {
+        updateDashboard(e.target.value.trim());
+      });
+
+      updateDashboard();
+    });
+  </script>
+</body>
+</html>

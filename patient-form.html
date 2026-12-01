@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareSync – Patient EHR Form &amp; Editor</title>
+  <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+  <link rel="shortcut icon" href="images/favicon.svg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" rel="stylesheet" />
+  <link href="css/style.css" rel="stylesheet" />
+  <script src="js/patients.js"></script>
+</head>
+<body>
+  <!-- Sidebar Navigation -->
+  <div class="d-flex" id="wrapper">
+    <nav class="bg-white" id="sidebar-wrapper">
+      <a href="index.html" style="text-decoration:none; display:flex; align-items:center;" class="sidebar-heading d-flex align-items-center"><img src="images/logo.svg" alt="CareSync" width="30" height="30" class="me-2" />
+        <span class="fw-bold" style="color: var(--color-primary-dark);">CareSync EHR</span>
+      </a>
+      <div class="list-group list-group-flush mt-3">
+        <a href="dashboard.html" class="list-group-item list-group-item-action"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
+        <a href="patients.html" class="list-group-item list-group-item-action"><i class="bi bi-people me-2"></i> Patients Directory</a>
+        <a href="appointments.html" class="list-group-item list-group-item-action"><i class="bi bi-calendar-check me-2"></i> Appointments</a>
+        <a href="patient-form.html" class="list-group-item list-group-item-action active"><i class="bi bi-plus-circle me-2"></i> Add Patient</a>
+        <a href="index.html" class="list-group-item list-group-item-action"><i class="bi bi-house-door me-2"></i> Public Home</a>
+        <a href="auth.html#login" data-signout class="list-group-item list-group-item-action text-danger mt-4"><i class="bi bi-box-arrow-right me-2"></i> Sign Out</a>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div id="page-content-wrapper" class="w-100">
+      <nav class="navbar navbar-expand-lg cs-navbar px-3">
+        <div class="container-fluid p-0">
+          <button class="btn btn-outline-secondary btn-sm" id="sidebarToggle"><i class="bi bi-list fs-5"></i></button>
+          <div class="d-flex align-items-center ms-3">
+            <span class="fw-bold text-dark fs-5" id="pageHeaderTitle">Patient EHR Record</span>
+          </div>
+          <div class="ms-auto d-flex align-items-center gap-2">
+            <a href="patients.html" class="btn btn-outline-secondary btn-sm" data-go-back><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Go Back</a>
+          </div>
+        </div>
+      </nav>
+
+      <div class="container-fluid py-4 px-md-4">
+        <!-- Form Header Card -->
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div>
+                <h3 class="fw-bold mb-1" id="formMainHeading" style="color: var(--color-primary-dark);">Clinical EHR Data Entry</h3>
+                <p class="text-muted small mb-0">Record and update longitudinal patient health data.</p>
+              </div>
+              <div id="recordBadgeContainer">
+                <span class="badge badge-primary-soft fs-6 px-3 py-2 border" id="patientIdBadge">New Record</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <form id="patientForm" class="needs-validation" novalidate>
+          <!-- Section A: Patient Demographics -->
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+              <h5 class="fw-bold mb-0 text-primary">Patient Demographics</h5>
+            </div>
+            <div class="card-body p-4 pt-1">
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label for="firstName" class="form-label">First Name <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control" id="firstName" required autocomplete="given-name" placeholder="e.g. Ayesha" />
+                  <div class="invalid-feedback">First name is required.</div>
+                </div>
+                <div class="col-md-4">
+                  <label for="lastName" class="form-label">Last Name <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control" id="lastName" required autocomplete="family-name" placeholder="e.g. Rahman" />
+                  <div class="invalid-feedback">Last name is required.</div>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label d-block">Gender <span class="text-danger">*</span></label>
+                  <div class="pt-2">
+                    <div class="form-check form-check-inline">
+                      <input class="form-check-input" type="radio" name="gender" id="genderMale" value="Male" required />
+                      <label class="form-check-label" for="genderMale">Male</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                      <input class="form-check-input" type="radio" name="gender" id="genderFemale" value="Female" />
+                      <label class="form-check-label" for="genderFemale">Female</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                      <input class="form-check-input" type="radio" name="gender" id="genderOther" value="Other" />
+                      <label class="form-check-label" for="genderOther">Other</label>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <label for="dob" class="form-label">Date of Birth <span class="text-danger">*</span></label>
+                  <input type="date" class="form-control" id="dob" required />
+                  <div class="invalid-feedback">Please select a valid date of birth.</div>
+                </div>
+                <div class="col-md-4">
+                  <label for="age" class="form-label">Age</label>
+                  <input type="text" class="form-control bg-light" id="age" readonly placeholder="Auto-filled from DOB" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" id="avatarLabel" for="avatarChangeBtn">Patient Photo</label>
+                  <div class="cs-avatar-field">
+                    <div class="cs-avatar-frame" id="avatarFrame">
+                      <img id="avatarPreview" class="cs-avatar-img" src="images/default-avatar.svg" alt="Patient photo preview" />
+                    </div>
+                    <div class="cs-avatar-controls">
+                      <input class="d-none" type="file" id="avatar" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-labelledby="avatarLabel" />
+                      <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-primary cs-avatar-btn" id="avatarChangeBtn" aria-describedby="avatarHelp avatarError"><i class="bi bi-camera me-1" aria-hidden="true"></i>Change photo</button>
+                        <button type="button" class="btn btn-outline-danger cs-avatar-btn" id="avatarRemoveBtn" disabled><i class="bi bi-trash me-1" aria-hidden="true"></i>Remove photo</button>
+                      </div>
+                      <div class="form-text mt-2" id="avatarHelp">JPG, PNG or WebP, up to 5 MB.</div>
+                      <div class="cs-avatar-error" id="avatarError" role="alert" hidden></div>
+                      <div class="cs-avatar-note" id="avatarNote" role="status" hidden>
+                        The saved photo will be removed when you save this record.
+                        <button type="button" class="btn btn-link p-0 align-baseline" id="avatarUndoBtn">Keep saved photo</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section B: Personal Statistics & Clinical Measurements -->
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+              <h5 class="fw-bold mb-0 text-primary">Personal Statistics &amp; Measurements</h5>
+            </div>
+            <div class="card-body p-4 pt-1">
+              <div class="row g-3">
+                <div class="col-md-3">
+                  <label for="height" class="form-label">Height (cm) <span class="text-danger">*</span></label>
+                  <input type="number" class="form-control" id="height" min="30" max="250" step="0.5" required placeholder="e.g. 175 cm" />
+                  <div class="invalid-feedback">Enter height in centimeters.</div>
+                </div>
+                <div class="col-md-3">
+                  <label for="weight" class="form-label">Weight (kg) <span class="text-danger">*</span></label>
+                  <input type="number" class="form-control" id="weight" min="1" max="350" step="0.1" required placeholder="e.g. 70.5 kg" />
+                  <div class="invalid-feedback">Enter weight in kilograms.</div>
+                </div>
+                <div class="col-md-3">
+                  <label for="bmi" class="form-label">Calculated BMI</label>
+                  <input type="text" class="form-control bg-light fw-bold text-primary" id="bmi" readonly placeholder="Auto (kg/m²)" />
+                </div>
+                <div class="col-md-3">
+                  <label for="bloodGroup" class="form-label">Blood Group <span class="text-danger">*</span></label>
+                  <select class="form-select" id="bloodGroup" required>
+                    <option value="">Select blood group</option>
+                    <option value="A+">A+</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B-">B-</option>
+                    <option value="AB+">AB+</option>
+                    <option value="AB-">AB-</option>
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                  </select>
+                  <div class="invalid-feedback">Select blood group.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section C: Allergies (Checkboxes) -->
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+              <h5 class="fw-bold mb-0 text-primary">Known Allergies</h5>
+            </div>
+            <div class="card-body p-4 pt-1">
+              <p class="small text-muted mb-2">Check all confirmed drug or environmental allergies:</p>
+              <div class="row g-2 cs-allergy-grid">
+                <div class="col-sm-6 col-md-3">
+                  <div class="form-check p-2 border rounded bg-white">
+                    <input class="form-check-input ms-1 me-2" type="checkbox" value="Penicillin" id="allergyPenicillin">
+                    <label class="form-check-label fw-semibold" for="allergyPenicillin">Penicillin</label>
+                  </div>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                  <div class="form-check p-2 border rounded bg-white">
+                    <input class="form-check-input ms-1 me-2" type="checkbox" value="Sulfa Drugs" id="allergySulfa">
+                    <label class="form-check-label fw-semibold" for="allergySulfa">Sulfa Drugs</label>
+                  </div>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                  <div class="form-check p-2 border rounded bg-white">
+                    <input class="form-check-input ms-1 me-2" type="checkbox" value="Latex" id="allergyLatex">
+                    <label class="form-check-label fw-semibold" for="allergyLatex">Latex</label>
+                  </div>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                  <div class="form-check p-2 border rounded bg-white">
+                    <input class="form-check-input ms-1 me-2" type="checkbox" value="Peanuts" id="allergyPeanuts">
+                    <label class="form-check-label fw-semibold" for="allergyPeanuts">Peanuts</label>
+                  </div>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                  <div class="form-check p-2 border rounded bg-white">
+                    <input class="form-check-input ms-1 me-2" type="checkbox" id="allergyOther" aria-controls="otherAllergiesWrap" aria-expanded="false">
+                    <label class="form-check-label fw-semibold" for="allergyOther">Other allergies</label>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-3" id="otherAllergiesWrap" hidden>
+                <label for="otherAllergies" class="form-label">Describe other allergies <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="otherAllergies" rows="3" data-char-limit="500" placeholder="Enter the allergy, reaction and severity..."></textarea>
+                <div class="invalid-feedback">Describe the allergy, reaction and severity.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section D: Medical History (Textarea) -->
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+              <h5 class="fw-bold mb-0 text-primary">Past Medical &amp; Surgical History</h5>
+            </div>
+            <div class="card-body p-4 pt-1">
+              <label for="medicalHistory" class="form-label">Clinical Narrative &amp; Prior Hospitalizations</label>
+              <textarea class="form-control" id="medicalHistory" rows="3" data-char-limit="3000" placeholder="e.g. Type 2 diabetes (2019); appendectomy (2015); no other hospital stays"></textarea>
+            </div>
+          </div>
+
+          <!-- Section E: Medication -->
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+              <h5 class="fw-bold mb-0 text-primary">Current Medications</h5>
+            </div>
+            <div class="card-body p-4 pt-1">
+              <label for="medications" class="form-label">Active Prescription Regimen (Comma separated)</label>
+              <input type="text" class="form-control" id="medications" data-char-limit="500" placeholder="e.g. Lisinopril 10 mg daily, Metformin 500 mg BID" />
+            </div>
+          </div>
+
+          <!-- Section F: Immunization (Flatpickr Datepicker) -->
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+              <h5 class="fw-bold mb-0 text-primary">Immunization Records</h5>
+            </div>
+            <div class="card-body p-4 pt-1">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label for="immunizationDate" class="form-label">Vaccine Administration Date</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-calendar-event text-primary"></i></span>
+                    <input type="text" class="form-control flatpickr border-start-0" id="immunizationDate" placeholder="DD/MM/YYYY" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section G: Laboratory Results -->
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+              <h5 class="fw-bold mb-0 text-primary">Laboratory Results</h5>
+            </div>
+            <div class="card-body p-4 pt-1">
+              <label for="labResults" class="form-label">Diagnostic Findings &amp; Panels</label>
+              <textarea class="form-control" id="labResults" rows="4" data-char-limit="2000" aria-describedby="labResultsHelp" placeholder="One result per line, e.g.&#10;HbA1c: 6.8%&#10;Fasting glucose: 95 mg/dL&#10;LDL: 110 mg/dL"></textarea>
+              <div id="labResultsHelp" class="form-text">Enter one result per line &ndash; each line appears as a bullet on the patient record.</div>
+            </div>
+          </div>
+
+          <!-- Section H: Radiology Images -->
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+              <h5 class="fw-bold mb-0 text-primary">Radiology &amp; Diagnostic Imaging</h5>
+            </div>
+            <div class="card-body p-4 pt-1">
+              <label for="radiologyImage" class="form-label">Upload X-Ray / Scan Image</label>
+              <input class="form-control form-control-sm" type="file" id="radiologyImage" accept="image/*" />
+              <div class="mt-2">
+                <img id="radiologyPreview" class="preview-img rounded border d-none" src="" alt="Radiology scan preview" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Section I: Vital Signs -->
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+              <h5 class="fw-bold mb-0 text-primary">Clinical Vital Signs</h5>
+            </div>
+            <div class="card-body p-4 pt-1">
+              <label for="vitals" class="form-label">Blood Pressure, Heart Rate &amp; Oxygen Saturation</label>
+              <input type="text" class="form-control" id="vitals" data-char-limit="300" placeholder="e.g. BP: 120/80 mmHg, HR: 72 bpm, SpO2: 98%, Temp: 37.0 C" />
+            </div>
+          </div>
+
+          <!-- Section J: Billing Information -->
+          <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 border-0">
+              <h5 class="fw-bold mb-0 text-primary">Billing &amp; Invoicing Information</h5>
+            </div>
+            <div class="card-body p-4 pt-1">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label for="billingAmount" class="form-label">Consultation / Service Amount (€)</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0">€</span>
+                    <input type="number" class="form-control border-start-0" id="billingAmount" min="0" step="1" placeholder="Amount in EUR, e.g. 150" />
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label for="billingStatus" class="form-label">Payment Status</label>
+                  <select class="form-select bg-light" id="billingStatus">
+                    <option value="Paid">Paid</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Overdue">Overdue</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="alert alert-danger d-flex align-items-start gap-2 d-none" id="formSaveError" role="alert">
+            <i class="bi bi-exclamation-octagon-fill mt-1" aria-hidden="true"></i>
+            <div id="formSaveErrorText"></div>
+          </div>
+
+          <!-- Action Buttons Bar -->
+          <div class="card shadow-sm border-0 mb-5">
+            <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div class="d-flex gap-2 flex-wrap">
+                <button type="reset" class="btn btn-secondary" id="resetBtn">
+                  <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Form
+                </button>
+                <button type="button" class="btn btn-outline-danger d-none" id="deleteBtn">
+                  <i class="bi bi-trash me-1"></i> Delete
+                </button>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary" id="cancelBtn">
+                  <i class="bi bi-x-circle me-1"></i> Cancel
+                </button>
+                <button type="submit" class="btn btn-primary px-4 fw-semibold" id="saveBtn">
+                  <i class="bi bi-check-circle me-1"></i> Save Patient Record
+                </button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal (edit mode only) -->
+  <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-white border-bottom py-3">
+          <h5 class="modal-title fw-bold text-danger" id="deleteModalLabel">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Record Deletion
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="mb-2">Are you sure you want to permanently delete the clinical record for:</p>
+          <h5 class="fw-bold text-danger" id="deletePatientName"></h5>
+          <p class="text-muted small mb-0">Record ID: <span id="deletePatientId" class="fw-semibold"></span>. This permanently removes the patient record and any appointments booked for this patient. It cannot be undone.</p>
+        </div>
+        <div class="modal-footer bg-light border-top py-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteBtn">Delete Record</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm removal of the saved patient photo (edit mode) -->
+  <div class="modal fade" id="photoRemoveModal" tabindex="-1" aria-labelledby="photoRemoveModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-white border-bottom py-3">
+          <h5 class="modal-title fw-bold" id="photoRemoveModalLabel"><i class="bi bi-image me-2 text-primary"></i>Remove patient photo?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="mb-1">The saved photo will be replaced by the default avatar when this record is saved.</p>
+          <p class="text-muted small mb-0">Nothing else on the record changes. This cannot be undone after saving.</p>
+        </div>
+        <div class="modal-footer bg-light border-top py-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Go back</button>
+          <button type="button" class="btn btn-danger btn-sm" id="photoRemoveConfirmBtn">Remove photo and save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="js/datepicker.js"></script>
+  <script src="js/char-counter.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Toggle sidebar
+      const sidebarToggle = document.getElementById('sidebarToggle');
+      const wrapper = document.getElementById('wrapper');
+      if (sidebarToggle && wrapper) {
+        sidebarToggle.addEventListener('click', () => {
+          wrapper.classList.toggle('toggled');
+        });
+      }
+
+      // Initialize Flatpickr
+      if (window.initFlatpickr) {
+        window.initFlatpickr();
+      }
+
+      const form = document.getElementById('patientForm');
+      const dobInput = document.getElementById('dob');
+      const ageInput = document.getElementById('age');
+      const heightInput = document.getElementById('height');
+      const weightInput = document.getElementById('weight');
+      const bmiInput = document.getElementById('bmi');
+      const avatarInput = document.getElementById('avatar');
+      const avatarPreview = document.getElementById('avatarPreview');
+      const radInput = document.getElementById('radiologyImage');
+      const radPreview = document.getElementById('radiologyPreview');
+
+      // Auto-compute Age
+      dobInput.addEventListener('change', () => {
+        const computed = window.calculateAge(dobInput.value);
+        ageInput.value = computed !== '' ? `${computed} years` : '';
+      });
+
+      // Auto-compute BMI
+      function updateBMI() {
+        const bmi = window.calculateBMI(weightInput.value, heightInput.value);
+        bmiInput.value = bmi ? `${bmi} kg/m²` : '';
+      }
+      heightInput.addEventListener('input', updateBMI);
+      weightInput.addEventListener('input', updateBMI);
+
+      // ---------------------------------------------------------------
+      // Patient photo: instant preview, validation, change / remove
+      // ---------------------------------------------------------------
+      // newAvatar      = photo picked in this session (not saved yet)
+      // savedAvatar    = custom photo already stored on the record (edit mode)
+      // avatarRemoved  = user pressed "Remove photo"; the saved photo is only
+      //                  deleted when the form is saved AND the user confirms.
+      const DEFAULT_AVATAR = 'images/default-avatar.svg';
+      const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+      const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+      const avatarFrame = document.getElementById('avatarFrame');
+      const avatarChangeBtn = document.getElementById('avatarChangeBtn');
+      const avatarRemoveBtn = document.getElementById('avatarRemoveBtn');
+      const avatarUndoBtn = document.getElementById('avatarUndoBtn');
+      const avatarError = document.getElementById('avatarError');
+      const avatarNote = document.getElementById('avatarNote');
+      const saveBtn = document.getElementById('saveBtn');
+      let savedAvatar = null;
+      let newAvatar = null;
+      let avatarRemoved = false;
+      let avatarBusy = false;
+      const isCustomAvatar = (src) => !!src && !/default-avatar\.svg(\?.*)?$/i.test(src);
+
+      function renderAvatar(previewSrc) {
+        const shown = previewSrc || newAvatar || (avatarRemoved ? DEFAULT_AVATAR : (savedAvatar || DEFAULT_AVATAR));
+        avatarPreview.src = shown;
+        avatarFrame.classList.toggle('is-default', shown === DEFAULT_AVATAR);
+        avatarFrame.classList.toggle('is-loading', avatarBusy);
+        avatarRemoveBtn.disabled = avatarBusy || !(newAvatar || (savedAvatar && !avatarRemoved));
+        avatarChangeBtn.disabled = avatarBusy;
+        saveBtn.disabled = avatarBusy;
+        avatarNote.hidden = !(avatarRemoved && !newAvatar && !!savedAvatar);
+      }
+      function showAvatarError(msg) {
+        avatarError.textContent = msg;
+        avatarError.hidden = false;
+        avatarFrame.classList.add('is-invalid');
+      }
+      function clearAvatarError() {
+        avatarError.textContent = '';
+        avatarError.hidden = true;
+        avatarFrame.classList.remove('is-invalid');
+      }
+      // Square-crop and downscale so a phone photo does not fill the browser's storage
+      function prepareAvatar(url) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const side = Math.min(img.naturalWidth, img.naturalHeight);
+              if (!side) { reject(new Error('empty')); return; }
+              const out = Math.min(512, side);
+              const canvas = document.createElement('canvas');
+              canvas.width = out;
+              canvas.height = out;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(0, 0, out, out);
+              ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out);
+              resolve(canvas.toDataURL('image/jpeg', 0.85));
+            } catch (err) { reject(err); }
+          };
+          img.onerror = () => reject(new Error('decode'));
+          img.src = url;
+        });
+      }
+
+      avatarPreview.addEventListener('error', () => {
+        if (!avatarPreview.src.endsWith(DEFAULT_AVATAR)) avatarPreview.src = DEFAULT_AVATAR;
+      });
+      avatarChangeBtn.addEventListener('click', () => avatarInput.click());
+      avatarInput.addEventListener('change', () => {
+        const file = avatarInput.files[0];
+        if (!file) return;
+        clearAvatarError();
+        if (!AVATAR_TYPES.includes(file.type)) {
+          showAvatarError('\u201c' + file.name + '\u201d is not a supported image. Use a JPG, PNG or WebP file.');
+          avatarInput.value = '';
+          return;
+        }
+        if (file.size > AVATAR_MAX_BYTES) {
+          showAvatarError('\u201c' + file.name + '\u201d is ' + (file.size / 1048576).toFixed(1) + ' MB. Choose an image up to 5 MB.');
+          avatarInput.value = '';
+          return;
+        }
+        const url = URL.createObjectURL(file);
+        avatarBusy = true;
+        renderAvatar(url);                       // preview appears immediately
+        prepareAvatar(url)
+          .then((data) => { newAvatar = data; avatarRemoved = false; })
+          .catch(() => showAvatarError('\u201c' + file.name + '\u201d could not be read as an image. Try a different file.'))
+          .finally(() => {
+            avatarBusy = false;
+            URL.revokeObjectURL(url);
+            avatarInput.value = '';
+            renderAvatar();
+          });
+      });
+      avatarRemoveBtn.addEventListener('click', () => {
+        newAvatar = null;
+        avatarRemoved = !!savedAvatar;           // saved photo is only flagged, not deleted
+        clearAvatarError();
+        renderAvatar();
+        avatarChangeBtn.focus();
+      });
+      avatarUndoBtn.addEventListener('click', () => {
+        avatarRemoved = false;
+        renderAvatar();
+        avatarRemoveBtn.focus();
+      });
+
+      // ---------------------------------------------------------------
+      // "Other allergies": description box only while the option is ticked
+      // ---------------------------------------------------------------
+      const otherChk = document.getElementById('allergyOther');
+      const otherWrap = document.getElementById('otherAllergiesWrap');
+      const otherText = document.getElementById('otherAllergies');
+      const preservedAllergies = [];   // saved allergy names that have no checkbox (kept on save)
+      function syncOtherAllergies() {
+        const on = otherChk.checked;
+        otherWrap.hidden = !on;
+        otherText.required = on;
+        otherChk.setAttribute('aria-expanded', String(on));
+        if (on) window.CSCharCounter.refresh(otherText);
+      }
+      otherChk.addEventListener('change', syncOtherAllergies);
+
+      // Reset Form: back to the saved photo (or the default), tidy the new controls
+      form.addEventListener('reset', () => {
+        setTimeout(() => {
+          newAvatar = null;
+          avatarRemoved = false;
+          avatarInput.value = '';
+          clearAvatarError();
+          renderAvatar();
+          syncOtherAllergies();
+          window.CSCharCounter.refreshAll();
+        }, 0);
+      });
+
+      // Radiology scan preview via FileReader
+      radInput.addEventListener('change', () => {
+        const file = radInput.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            radPreview.src = e.target.result;
+            radPreview.classList.remove('d-none');
+          };
+          reader.readAsDataURL(file);
+        } else {
+          radPreview.src = '';
+          radPreview.classList.add('d-none');
+        }
+      });
+
+      // Cancel button
+      document.getElementById('cancelBtn').addEventListener('click', () => {
+        window.location.href = 'patients.html';
+      });
+
+      // Check edit mode
+      const urlParams = new URLSearchParams(window.location.search);
+      const editId = urlParams.get('id');
+
+      if (editId) {
+        const existing = window.getPatientById(editId);
+        if (!existing) {
+          // Not found, or belongs to another doctor
+          window.location.replace('patients.html');
+          return;
+        }
+        if (existing) {
+          document.getElementById('pageHeaderTitle').textContent = `Edit Record (${existing.id})`;
+          document.getElementById('formMainHeading').textContent = `Edit Patient: ${existing.firstName} ${existing.lastName}`;
+          document.getElementById('patientIdBadge').textContent = `Record ID: ${existing.id}`;
+          document.getElementById('saveBtn').innerHTML = '<i class="bi bi-save me-1"></i> Update Patient Record';
+
+          // Delete is only available when editing an existing record
+          const deleteBtn = document.getElementById('deleteBtn');
+          deleteBtn.classList.remove('d-none');
+          document.getElementById('deletePatientName').textContent = `${existing.firstName} ${existing.lastName}`;
+          document.getElementById('deletePatientId').textContent = existing.id;
+          deleteBtn.addEventListener('click', () => {
+            new bootstrap.Modal(document.getElementById('deleteModal')).show();
+          });
+          document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+            if (window.deletePatient(editId)) {
+              window.location.href = 'patients.html';
+            } else {
+              alert('This patient record could not be deleted. It may already have been removed.');
+            }
+          });
+
+          document.getElementById('firstName').value = existing.firstName || '';
+          document.getElementById('lastName').value = existing.lastName || '';
+          
+          if (existing.gender) {
+            const rad = document.querySelector(`input[name="gender"][value="${existing.gender}"]`);
+            if (rad) rad.checked = true;
+          }
+
+          document.getElementById('dob').value = existing.dob || '';
+          const ageVal = window.calculateAge(existing.dob);
+          document.getElementById('age').value = ageVal !== '' ? `${ageVal} years` : '';
+
+          document.getElementById('height').value = existing.heightCm || '';
+          document.getElementById('weight').value = existing.weightKg || '';
+          updateBMI();
+
+          document.getElementById('bloodGroup').value = existing.bloodGroup || '';
+
+          if (existing.allergies && Array.isArray(existing.allergies)) {
+            const boxes = Array.from(document.querySelectorAll('input[type="checkbox"][value]'));
+            existing.allergies.forEach(a => {
+              const chk = boxes.find(c => c.value === a);
+              if (chk) chk.checked = true;
+              else if (a && String(a).trim()) preservedAllergies.push(a);   // never drop saved data
+            });
+          }
+          if (existing.otherAllergies && String(existing.otherAllergies).trim()) {
+            otherChk.checked = true;
+            otherText.value = existing.otherAllergies;
+          }
+          syncOtherAllergies();
+
+          document.getElementById('medicalHistory').value = existing.medicalHistory || '';
+          document.getElementById('medications').value = (existing.medications && Array.isArray(existing.medications)) ? existing.medications.join(', ') : '';
+
+          if (existing.immunizations && existing.immunizations.length > 0) {
+            const fp = document.getElementById('immunizationDate');
+            if (fp._flatpickr) {
+              fp._flatpickr.setDate(existing.immunizations[0]);
+            } else {
+              fp.value = existing.immunizations[0];
+            }
+          }
+
+          document.getElementById('labResults').value = existing.labResults || '';
+          document.getElementById('vitals').value = existing.vitals || '';
+          document.getElementById('billingAmount').value = existing.billing?.amount || '';
+          document.getElementById('billingStatus').value = existing.billing?.status || 'Paid';
+
+          if (isCustomAvatar(existing.avatar)) savedAvatar = existing.avatar;
+          renderAvatar();
+          if (existing.radiologyImages && existing.radiologyImages.length > 0) {
+            radPreview.src = existing.radiologyImages[0];
+            radPreview.classList.remove('d-none');
+          }
+          window.CSCharCounter.refreshAll();
+        }
+      }
+
+      // Form Submit (Create or Update)
+      function persistRecord() {
+        const checkedGender = document.querySelector('input[name="gender"]:checked');
+        const allergiesList = Array.from(document.querySelectorAll('input[type="checkbox"]:checked:not(#allergyOther)')).map(cb => cb.value)
+          .concat(preservedAllergies);
+        const medsArray = document.getElementById('medications').value.split(',').map(m => m.trim()).filter(Boolean);
+        const immVal = document.getElementById('immunizationDate').value;
+
+        let avatar = savedAvatar || DEFAULT_AVATAR;      // unchanged
+        if (newAvatar) avatar = newAvatar;
+        else if (avatarRemoved) avatar = DEFAULT_AVATAR;
+
+        const patientRecord = {
+          firstName: document.getElementById('firstName').value.trim(),
+          lastName: document.getElementById('lastName').value.trim(),
+          gender: checkedGender ? checkedGender.value : 'Other',
+          dob: dobInput.value,
+          heightCm: parseFloat(heightInput.value) || 0,
+          weightKg: parseFloat(weightInput.value) || 0,
+          bloodGroup: document.getElementById('bloodGroup').value,
+          allergies: allergiesList,
+          otherAllergies: otherChk.checked ? otherText.value.trim() : '',
+          medicalHistory: document.getElementById('medicalHistory').value.trim(),
+          medications: medsArray,
+          immunizations: immVal ? [immVal] : [],
+          labResults: document.getElementById('labResults').value.trim(),
+          radiologyImages: radPreview.src && !radPreview.classList.contains('d-none') ? [radPreview.src] : [],
+          vitals: document.getElementById('vitals').value.trim(),
+          billing: {
+            amount: parseFloat(document.getElementById('billingAmount').value) || 0,
+            status: document.getElementById('billingStatus').value
+          },
+          avatar: avatar
+        };
+
+        const saveError = document.getElementById('formSaveError');
+        saveError.classList.add('d-none');
+        try {
+          if (editId) {
+            if (!window.updatePatient(editId, patientRecord)) throw new Error('The record could not be updated. It may have been removed.');
+            alert('Patient record updated successfully.');
+          } else {
+            if (!window.createPatient(patientRecord)) throw new Error('The record could not be created. Please sign in again.');
+            alert('New patient record registered successfully.');
+          }
+        } catch (err) {
+          const full = err && (err.name === 'QuotaExceededError' || /quota/i.test(String(err.message)));
+          document.getElementById('formSaveErrorText').textContent = full
+            ? 'The browser storage is full, so nothing was saved. Use a smaller photo or scan image and try again.'
+            : (err && err.message) || 'The record could not be saved.';
+          saveError.classList.remove('d-none');
+          saveError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        window.location.href = 'patients.html';
+      }
+
+      const photoModalEl = document.getElementById('photoRemoveModal');
+      document.getElementById('photoRemoveConfirmBtn').addEventListener('click', () => {
+        bootstrap.Modal.getOrCreateInstance(photoModalEl).hide();
+        persistRecord();
+      });
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (avatarBusy) return;
+
+        if (!form.checkValidity()) {
+          e.stopPropagation();
+          form.classList.add('was-validated');
+          const firstInvalid = form.querySelector(':invalid');
+          if (firstInvalid) firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+
+        // A saved photo is only removed after an explicit confirmation
+        if (editId && avatarRemoved && !newAvatar && savedAvatar) {
+          bootstrap.Modal.getOrCreateInstance(photoModalEl).show();
+          return;
+        }
+        persistRecord();
+      });
+    });
+  </script>
+</body>
+</html>

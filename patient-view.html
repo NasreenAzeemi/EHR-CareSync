@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CareSync – Patient Record</title>
+  <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+  <link rel="shortcut icon" href="images/favicon.svg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="css/style.css" rel="stylesheet" />
+  <script src="js/patients.js"></script>
+  <style>
+    .record-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: #6c757d; font-weight: 600; }
+    .record-value { font-weight: 600; color: #212529; }
+    .record-text { white-space: pre-line; }
+    .scan-img { max-width: 100%; max-height: 600px; object-fit: contain; }
+    /* Status badges inside a field sit on their own line below the label, never touching it */
+    .record-value .badge { display: inline-block; margin-top: 0.3rem; padding: 0.4em 0.8em; font-size: 0.85rem; line-height: 1.25; vertical-align: middle; }
+  </style>
+</head>
+<body>
+  <div class="d-flex" id="wrapper">
+    <nav class="bg-white" id="sidebar-wrapper">
+      <a href="index.html" style="text-decoration:none; display:flex; align-items:center;" class="sidebar-heading d-flex align-items-center"><img src="images/logo.svg" alt="CareSync" width="30" height="30" class="me-2" />
+        <span class="fw-bold" style="color: var(--color-primary-dark);">CareSync EHR</span>
+      </a>
+      <div class="list-group list-group-flush mt-3">
+        <a href="dashboard.html" class="list-group-item list-group-item-action"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
+        <a href="patients.html" class="list-group-item list-group-item-action active"><i class="bi bi-people me-2"></i> Patients Directory</a>
+        <a href="appointments.html" class="list-group-item list-group-item-action"><i class="bi bi-calendar-check me-2"></i> Appointments</a>
+        <a href="patient-form.html" class="list-group-item list-group-item-action"><i class="bi bi-plus-circle me-2"></i> Add Patient</a>
+        <a href="index.html" class="list-group-item list-group-item-action"><i class="bi bi-house-door me-2"></i> Public Home</a>
+        <a href="auth.html#login" data-signout class="list-group-item list-group-item-action text-danger mt-4"><i class="bi bi-box-arrow-right me-2"></i> Sign Out</a>
+      </div>
+    </nav>
+
+    <div id="page-content-wrapper" class="w-100">
+      <nav class="navbar navbar-expand-lg cs-navbar px-3">
+        <div class="container-fluid p-0">
+          <button class="btn btn-outline-secondary btn-sm" id="sidebarToggle"><i class="bi bi-list fs-5"></i></button>
+          <div class="d-flex align-items-center ms-3">
+            <span class="fw-bold text-dark fs-5">Patient Record</span>
+          </div>
+          <div class="ms-auto d-flex align-items-center gap-3">
+            <a href="patients.html" class="btn btn-outline-secondary btn-sm" data-go-back><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Go Back</a>
+            <div class="d-flex align-items-center ps-2 border-start">
+              <div class="bg-primary-light text-primary rounded-circle p-2 me-2 d-flex align-items-center justify-content-center" style="width:36px; height:36px;">
+                <i class="bi bi-person-fill"></i>
+              </div>
+              <div class="d-none d-md-block text-start">
+                <div class="fw-bold small lh-1 text-dark" data-doctor-name>Doctor</div>
+                <small class="text-muted" style="font-size:0.75rem;" data-doctor-meta></small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <div class="container-fluid py-4 px-md-4" id="recordRoot"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const sidebarToggle = document.getElementById('sidebarToggle');
+      const wrapper = document.getElementById('wrapper');
+      if (sidebarToggle && wrapper) {
+        sidebarToggle.addEventListener('click', () => wrapper.classList.toggle('toggled'));
+      }
+
+      const root = document.getElementById('recordRoot');
+      const esc = (v) => String(v ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const text = (v) => (v && String(v).trim()) ? esc(v) : '<span class="text-muted fw-normal">None recorded</span>';
+      const fmtDate = (iso) => {
+        const d = new Date(iso);
+        return isNaN(d.getTime()) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      };
+      const field = (label, value, cols = 'col-sm-6 col-lg-4') =>
+        `<div class="${cols}"><div class="record-label">${label}</div><div class="record-value">${value}</div></div>`;
+      const section = (title, icon, body) => `
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header bg-white py-3 border-0">
+            <h5 class="fw-bold mb-0 text-primary"><i class="bi ${icon} me-2"></i>${title}</h5>
+          </div>
+          <div class="card-body p-4 pt-1">${body}</div>
+        </div>`;
+
+      const id = new URLSearchParams(window.location.search).get('id');
+      const p = id ? window.getPatientById(id) : null;
+
+      if (!p) {
+        // Missing, or belongs to another doctor
+        root.innerHTML = `
+          <div class="alert alert-light border text-center py-5">
+            <i class="bi bi-info-circle text-primary fs-2 d-block mb-2"></i>
+            <h5 class="fw-bold">Patient record not found</h5>
+            <p class="text-muted mb-3">This record does not exist or is not assigned to you.</p>
+            <a href="patients.html" class="btn btn-primary btn-sm">Back to Patient Directory</a>
+          </div>`;
+        return;
+      }
+
+      const age = window.calculateAge(p.dob);
+      const bmi = window.calculateBMI(p.weightKg, p.heightCm);
+      const doctor = window.getCurrentDoctor();
+      const billingStatus = p.billing?.status || 'N/A';
+      const billingClass = billingStatus === 'Paid' ? 'bg-success-subtle text-success border-success-subtle'
+        : billingStatus === 'Overdue' ? 'bg-danger-subtle text-danger border-danger-subtle'
+        : 'bg-warning-subtle text-warning border-warning-subtle';
+
+      const otherAllergies = (p.otherAllergies && String(p.otherAllergies).trim()) ? String(p.otherAllergies).trim() : '';
+      const allergies = ((p.allergies && p.allergies.length) || otherAllergies)
+        ? ((p.allergies || []).map(a => `<span class="badge bg-danger-subtle text-danger border border-danger-subtle me-1 mb-1 fs-6 fw-semibold">${esc(a)}</span>`).join('')) +
+          (otherAllergies ? `<div class="${p.allergies && p.allergies.length ? 'mt-3 ' : ''}record-label">Other allergies</div><div class="record-text record-value">${esc(otherAllergies)}</div>` : '')
+        : '<span class="text-muted">No known allergies documented</span>';
+
+      const meds = (p.medications && p.medications.length)
+        ? '<ul class="mb-0">' + p.medications.map(m => `<li>${esc(m)}</li>`).join('') + '</ul>'
+        : '<span class="text-muted">No active medications</span>';
+
+      const vaccines = (p.immunizations && p.immunizations.length)
+        ? '<ul class="list-unstyled mb-0">' + p.immunizations.map(d =>
+            `<li class="mb-1"><i class="bi bi-calendar-check text-primary me-2"></i>Vaccine administered on <strong>${fmtDate(d)}</strong></li>`).join('') + '</ul>'
+        : '<span class="text-muted">No immunizations recorded</span>';
+
+      // Lab results are stored as free text: one result per line, or separated by ";" / sentence ends.
+      // Each result becomes one bullet; commas inside a result (e.g. "LDL 110, HDL 52") stay together.
+      const labItems = String(p.labResults || '')
+        .split(/\r?\n|;|\.(?=\s+\S)/)
+        .map(item => item.trim().replace(/\.$/, '').trim())
+        .filter(Boolean);
+      const labs = labItems.length
+        ? '<ul class="mb-0">' + labItems.map(item => `<li>${esc(item)}</li>`).join('') + '</ul>'
+        : '<span class="text-muted">No laboratory results recorded</span>';
+
+      const scans = (p.radiologyImages && p.radiologyImages.length)
+        ? p.radiologyImages.map((src, i) => `
+            <div class="mb-3">
+              <img src="${esc(src)}" class="scan-img rounded border bg-light" alt="Radiology scan ${i + 1}" />
+            </div>`).join('')
+        : '<span class="text-muted">No scans or diagnostic images uploaded</span>';
+
+      root.innerHTML = `
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex flex-wrap align-items-center gap-4">
+              <img src="${esc(p.avatar || 'images/default-avatar.svg')}" class="rounded-3 border patient-photo" alt="${p.avatar && !/default-avatar\.svg/i.test(p.avatar) ? 'Profile photo of' : 'Default profile avatar for'} ${esc(p.firstName)} ${esc(p.lastName)}" onerror="this.src='images/default-avatar.svg'" />
+              <div class="flex-grow-1">
+                <h3 class="fw-bold mb-1" style="color: var(--color-primary-dark);">${esc(p.firstName)} ${esc(p.lastName)}</h3>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                  <span class="badge bg-primary px-3 py-2">Record ID: ${esc(p.id)}</span>
+                  <span class="badge bg-light text-dark border px-3 py-2">Doctor ID: ${esc(p.doctorId || (doctor && doctor.id) || '')}</span>
+                  <span class="text-muted small">${age !== '' ? age + ' years' : ''}${p.gender ? ' \u2022 ' + esc(p.gender) : ''}</span>
+                </div>
+              </div>
+              <div class="d-flex gap-2">
+                <a href="patients.html" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i> Back</a>
+                <a href="patient-form.html?id=${encodeURIComponent(p.id)}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i> Edit Record</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${section('Patient Demographics', 'bi-person-vcard', `
+          <div class="row g-3">
+            ${field('First Name', text(p.firstName))}
+            ${field('Last Name', text(p.lastName))}
+            ${field('Gender', text(p.gender))}
+            ${field('Date of Birth', p.dob ? fmtDate(p.dob) : text(''))}
+            ${field('Age', age !== '' ? age + ' years' : text(''))}
+            ${field('Blood Group', text(p.bloodGroup))}
+          </div>`)}
+
+        ${section('Personal Statistics & Measurements', 'bi-rulers', `
+          <div class="row g-3">
+            ${field('Height', p.heightCm ? esc(p.heightCm) + ' cm' : text(''), 'col-sm-4')}
+            ${field('Weight', p.weightKg ? esc(p.weightKg) + ' kg' : text(''), 'col-sm-4')}
+            ${field('Calculated BMI', bmi ? esc(bmi) + ' kg/m\u00b2' : text(''), 'col-sm-4')}
+          </div>`)}
+
+        ${section('Known Allergies', 'bi-shield-slash', allergies)}
+        ${section('Past Medical & Surgical History', 'bi-file-earmark-medical', `<div class="record-text">${text(p.medicalHistory)}</div>`)}
+        ${section('Current Medications', 'bi-capsule', meds)}
+        ${section('Immunization Records', 'bi-calendar-check', vaccines)}
+        ${section('Laboratory Results', 'bi-clipboard2-pulse', labs)}
+        ${section('Radiology & Diagnostic Imaging', 'bi-file-earmark-image', scans)}
+        ${section('Clinical Vital Signs', 'bi-activity', `<div class="record-text">${text(p.vitals)}</div>`)}
+        ${section('Billing & Invoicing Information', 'bi-credit-card', `
+          <div class="row g-3">
+            ${field('Consultation / Service Amount', '\u20ac' + esc(p.billing?.amount ?? 0), 'col-sm-6')}
+            ${field('Payment Status', `<span class="badge border ${billingClass}">${esc(billingStatus)}</span>`, 'col-sm-6')}
+          </div>`)}
+      `;
+
+      // click the large photo to enlarge it (a real photo only, not the default avatar)
+      const photo = root.querySelector('.patient-photo');
+      if (photo && p.avatar && !/default-avatar\.svg/i.test(p.avatar)) window.makeEnlargeable(photo, p.firstName + ' ' + p.lastName);
+    });
+  </script>
+</body>
+</html>
