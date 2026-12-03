@@ -147,14 +147,22 @@
               <img src="${esc(p.avatar || 'images/default-avatar.svg')}" class="rounded-3 border patient-photo" alt="${p.avatar && !/default-avatar\.svg/i.test(p.avatar) ? 'Profile photo of' : 'Default profile avatar for'} ${esc(p.firstName)} ${esc(p.lastName)}" onerror="this.src='images/default-avatar.svg'" />
               <div class="flex-grow-1">
                 <h3 class="fw-bold mb-1" style="color: var(--color-primary-dark);">${esc(p.firstName)} ${esc(p.lastName)}</h3>
-                <div class="d-flex flex-wrap gap-2 align-items-center">
+                <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
                   <span class="badge bg-primary px-3 py-2">Record ID: ${esc(p.id)}</span>
                   <span class="badge bg-light text-dark border px-3 py-2">Doctor ID: ${esc(p.doctorId || (doctor && doctor.id) || '')}</span>
-                  <span class="text-muted small">${age !== '' ? age + ' years' : ''}${p.gender ? ' \u2022 ' + esc(p.gender) : ''}</span>
+                  <span class="text-muted small">${age !== '' ? age + ' years' : ''}${p.gender ? ' \u2022 ' + esc(p.gender) : ''}${p.bloodGroup ? ' \u2022 Blood: ' + esc(p.bloodGroup) : ''}</span>
                 </div>
+                ${((p.allergies && p.allergies.length) || otherAllergies)
+                  ? `<div class="d-inline-flex align-items-center gap-1 px-2 py-1 rounded bg-danger-subtle text-danger border border-danger-subtle small fw-semibold">
+                       <i class="bi bi-exclamation-triangle-fill"></i> Allergy Alert: ${esc([...(p.allergies || []), ...(otherAllergies ? [otherAllergies] : [])].join(', '))}
+                     </div>`
+                  : `<div class="d-inline-flex align-items-center gap-1 px-2 py-1 rounded bg-light text-muted border small">
+                       <i class="bi bi-shield-check"></i> No Known Allergies (NKA)
+                     </div>`}
               </div>
-              <div class="d-flex gap-2">
+              <div class="d-flex flex-wrap gap-2">
                 <a href="patients.html" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i> Back</a>
+                <a href="appointments.html" class="btn btn-outline-primary"><i class="bi bi-calendar-plus me-1"></i> Appointments</a>
                 <a href="patient-form.html?id=${encodeURIComponent(p.id)}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i> Edit Record</a>
               </div>
             </div>
