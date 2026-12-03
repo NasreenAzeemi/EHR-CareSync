@@ -118,8 +118,172 @@ const INITIAL_DEMO_PATIENTS = [
     vitals: "BP: 112/70 mmHg, HR: 64 bpm, SpO2: 100%, Temp: 36.7 C",
     billing: { amount: 60, status: "Paid" },
     avatar: "images/default-avatar.svg"
+  },
+  {
+    id: "P005",
+    doctorId: DEFAULT_DOCTOR_ID,
+    firstName: "Margaret",
+    lastName: "Okonkwo",
+    gender: "Female",
+    dob: "1949-02-27",
+    heightCm: 158,
+    weightKg: 69,
+    bloodGroup: "A-",
+    allergies: ["Sulfa Drugs"],
+    medications: ["Bisoprolol 2.5mg daily", "Apixaban 5mg BID", "Atorvastatin 20mg nightly"],
+    medicalHistory: "Paroxysmal atrial fibrillation since 2019 on anticoagulation. Mild osteoarthritis of both knees. Cataract surgery (right eye) in 2022.",
+    immunizations: ["2024-10-02"],
+    labResults: "INR not required (on apixaban). Creatinine 1.1 mg/dL, eGFR 58. TSH 2.1 mIU/L.",
+    radiologyImages: [],
+    vitals: "BP: 138/86 mmHg, HR: 82 bpm (irregular), SpO2: 96%, Temp: 36.5 C",
+    billing: { amount: 240, status: "Pending" },
+    avatar: "images/default-avatar.svg"
+  },
+  {
+    id: "P006",
+    doctorId: DEFAULT_DOCTOR_ID,
+    firstName: "Lukas",
+    lastName: "Hoffmann",
+    gender: "Male",
+    dob: "1996-07-09",
+    heightCm: 188,
+    weightKg: 84,
+    bloodGroup: "O+",
+    allergies: [],
+    medications: ["Ibuprofen 400mg PRN"],
+    medicalHistory: "Right ankle sprain (grade II) during football, 6 weeks ago. Physiotherapy ongoing. Otherwise healthy.",
+    immunizations: ["2024-03-14"],
+    labResults: "No recent labs required.",
+    radiologyImages: [],
+    vitals: "BP: 122/76 mmHg, HR: 58 bpm, SpO2: 99%, Temp: 36.6 C",
+    billing: { amount: 95, status: "Paid" },
+    avatar: "images/default-avatar.svg"
+  },
+  {
+    id: "P007",
+    doctorId: DEFAULT_DOCTOR_ID,
+    firstName: "Priya",
+    lastName: "Raman",
+    gender: "Female",
+    dob: "1988-12-03",
+    heightCm: 162,
+    weightKg: 61,
+    bloodGroup: "B-",
+    allergies: ["Latex"],
+    medications: ["Levothyroxine 75mcg daily", "Folic acid 400mcg daily"],
+    medicalHistory: "Hashimoto thyroiditis diagnosed 2016, stable on replacement. Currently 24 weeks pregnant, followed jointly with obstetrics.",
+    immunizations: ["2024-09-20"],
+    labResults: "TSH 1.8 mIU/L, free T4 normal. Hb 11.6 g/dL. Glucose tolerance test scheduled.",
+    radiologyImages: [],
+    vitals: "BP: 110/68 mmHg, HR: 84 bpm, SpO2: 99%, Temp: 36.9 C",
+    billing: { amount: 120, status: "Pending" },
+    avatar: "images/default-avatar.svg"
+  },
+  {
+    id: "P008",
+    doctorId: DEFAULT_DOCTOR_ID,
+    firstName: "Daniel",
+    lastName: "Moreno",
+    gender: "Male",
+    dob: "1963-05-30",
+    heightCm: 172,
+    weightKg: 98,
+    bloodGroup: "A+",
+    allergies: ["Peanuts"],
+    medications: ["Tiotropium inhaler daily", "Salbutamol inhaler PRN", "Amlodipine 5mg daily"],
+    medicalHistory: "COPD (GOLD 2), ex-smoker of 30 pack-years, quit 2020. Hypertension. Two exacerbations in the last year.",
+    immunizations: ["2024-10-11"],
+    labResults: "Spirometry: FEV1 62% predicted. CRP 4 mg/L. Chest X-ray: hyperinflation, no consolidation.",
+    radiologyImages: [],
+    vitals: "BP: 142/88 mmHg, HR: 88 bpm, SpO2: 93%, Temp: 36.8 C",
+    billing: { amount: 310, status: "Overdue" },
+    avatar: "images/default-avatar.svg"
+  },
+  {
+    id: "P009",
+    doctorId: DEFAULT_DOCTOR_ID,
+    firstName: "Aiko",
+    lastName: "Tanaka",
+    gender: "Female",
+    dob: "2011-09-15",
+    heightCm: 152,
+    weightKg: 43,
+    bloodGroup: "AB-",
+    allergies: ["Penicillin", "Peanuts"],
+    medications: ["Cetirizine 10mg daily (spring)", "Adrenaline auto-injector 0.3mg (emergency)"],
+    medicalHistory: "Paediatric patient. Severe peanut allergy with one anaphylaxis episode (2019). Seasonal hay fever. Growth on 50th centile.",
+    immunizations: ["2024-08-28"],
+    labResults: "Specific IgE peanut: class 5. Full blood count normal.",
+    radiologyImages: [],
+    vitals: "BP: 104/64 mmHg, HR: 80 bpm, SpO2: 99%, Temp: 36.7 C",
+    billing: { amount: 70, status: "Paid" },
+    avatar: "images/default-avatar.svg"
+  },
+  {
+    id: "P010",
+    doctorId: DEFAULT_DOCTOR_ID,
+    firstName: "Samuel",
+    lastName: "Adeyemi",
+    gender: "Other",
+    dob: "1975-01-21",
+    heightCm: 179,
+    weightKg: 73,
+    bloodGroup: "O-",
+    allergies: [],
+    medications: ["Sertraline 50mg daily", "Omeprazole 20mg daily"],
+    medicalHistory: "Generalised anxiety disorder, improving on SSRI and talking therapy. Gastro-oesophageal reflux. Migraine without aura, 1-2 episodes a month.",
+    immunizations: ["2023-12-05"],
+    labResults: "Liver function tests normal. Vitamin D 18 ng/mL (low), supplement started.",
+    radiologyImages: [],
+    vitals: "BP: 124/80 mmHg, HR: 70 bpm, SpO2: 98%, Temp: 36.6 C",
+    billing: { amount: 135, status: "Paid" },
+    avatar: "images/default-avatar.svg"
   }
 ];
+
+// Brings one stored record into the shape every page expects (text fields are text,
+// allergies is a list, billing is { status, amount }). Returns true if anything changed.
+function _normalizePatient(p) {
+  const before = JSON.stringify(p);
+  const str = (v) => (v == null ? "" : typeof v === "object" ? "" : String(v));
+  if (!p.firstName && !p.lastName && p.name) {
+    const parts = String(p.name).trim().split(/\s+/);
+    p.firstName = parts.shift() || "";
+    p.lastName = parts.join(" ");
+  }
+  p.firstName = str(p.firstName) || "Unnamed";
+  p.lastName = str(p.lastName);
+  p.id = str(p.id);
+  p.gender = str(p.gender) || "Other";
+  p.dob = str(p.dob || p.dateOfBirth);
+  if (!p.bloodGroup && p.bloodType) p.bloodGroup = p.bloodType;
+  p.bloodGroup = str(p.bloodGroup);
+  if (typeof p.allergies === "string") {
+    p.allergies = p.allergies.split(/[,;]/).map(s => s.trim()).filter(s => s && !/^(none|nkda|no known)/i.test(s));
+  } else if (!Array.isArray(p.allergies)) {
+    p.allergies = [];
+  }
+  p.allergies = p.allergies.map(a => str(a)).filter(Boolean);
+  if (p.otherAllergies != null) p.otherAllergies = str(p.otherAllergies);
+  if (p.vitals && typeof p.vitals === "object") {
+    const v = p.vitals;
+    const bits = [];
+    if (v.bp || v.bloodPressure) bits.push("BP: " + (v.bp || v.bloodPressure) + " mmHg");
+    if (v.hr || v.heartRate) bits.push("HR: " + (v.hr || v.heartRate) + " bpm");
+    if (v.spo2 || v.oxygen) bits.push("SpO2: " + (v.spo2 || v.oxygen) + "%");
+    if (v.temp || v.temperature) bits.push("Temp: " + (v.temp || v.temperature) + " C");
+    p.vitals = bits.join(", ");
+  } else {
+    p.vitals = str(p.vitals);
+  }
+  if (typeof p.billing === "string") p.billing = { status: p.billing };
+  if (!p.billing || typeof p.billing !== "object") p.billing = { status: "Pending", amount: 0 };
+  const status = str(p.billing.status).toLowerCase();
+  p.billing.status = status === "paid" ? "Paid" : status === "overdue" ? "Overdue" : "Pending";
+  p.billing.amount = Number(p.billing.amount) || 0;
+  if (!p.avatar) p.avatar = "images/default-avatar.svg";
+  return JSON.stringify(p) !== before;
+}
 
 // Loads EVERY stored record (all doctors). Internal use only – never expose directly.
 function _loadAllPatients() {
@@ -128,13 +292,17 @@ function _loadAllPatients() {
     try {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Records saved before doctor-scoping existed belong to the default doctor
+        // Records saved before doctor-scoping existed belong to the default doctor;
+        // records saved by older versions (or other apps) are repaired to the current shape
         let migrated = false;
-        parsed.forEach(p => {
+        const cleaned = parsed.filter(p => p && typeof p === "object");
+        if (cleaned.length !== parsed.length) migrated = true;
+        cleaned.forEach(p => {
           if (!p.doctorId) { p.doctorId = DEFAULT_DOCTOR_ID; migrated = true; }
+          if (_normalizePatient(p)) migrated = true;
         });
-        if (migrated) localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-        return parsed;
+        if (migrated) localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
+        return cleaned;
       }
     } catch (e) {
       console.warn("Storage corrupted, re-initializing demo data:", e);
@@ -144,6 +312,58 @@ function _loadAllPatients() {
   return JSON.parse(JSON.stringify(INITIAL_DEMO_PATIENTS));
 }
 
+// One-time top-up: browsers that saved data before the demo grew to 10 patients get the
+// new demo patients too. Existing records are never changed; a demo patient the doctor
+// deleted earlier is not brought back after this has run once.
+(function topUpDemoPatients() {
+  const DONE_KEY = "careSyncDemoPatientsV2";
+  try {
+    if (localStorage.getItem(DONE_KEY)) return;
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const stored = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(stored) && stored.length > 0) {
+      const has = (s) => stored.some(p => p.firstName === s.firstName && p.lastName === s.lastName && p.dob === s.dob);
+      let maxNum = 0;
+      stored.forEach(p => { const n = parseInt(String(p.id).replace(/\D/g, ""), 10); if (!isNaN(n) && n > maxNum) maxNum = n; });
+      INITIAL_DEMO_PATIENTS.slice(4).forEach(seed => {
+        if (has(seed)) return;
+        const idTaken = stored.some(p => p.id === seed.id);
+        const id = idTaken ? "P" + String(++maxNum).padStart(3, "0") : seed.id;
+        if (!idTaken) maxNum = Math.max(maxNum, parseInt(seed.id.slice(1), 10));
+        stored.push(Object.assign(JSON.parse(JSON.stringify(seed)), { id }));
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+    }
+    localStorage.setItem(DONE_KEY, "1");
+  } catch (e) { /* storage unavailable or corrupt: the normal loader handles it */ }
+})();
+// Every doctor's workspace starts with realistic sample records: the first time a doctor
+// (including a newly registered one) opens the app with no patients, they get their own
+// copy of the demo patients. Runs once per doctor, so deleting them later sticks.
+(function seedDoctorWorkspace() {
+  const DONE_KEY = "careSyncPatientsSeededFor";
+  try {
+    const doctor = window.getCurrentDoctor();
+    if (!doctor) return;
+    let done = JSON.parse(localStorage.getItem(DONE_KEY) || "[]");
+    if (!Array.isArray(done)) done = [];
+    if (done.includes(doctor.id)) return;
+    const all = _loadAllPatients();
+    if (!all.some(p => p.doctorId === doctor.id)) {
+      let maxNum = 0;
+      all.forEach(p => { const n = parseInt(String(p.id).replace(/\D/g, ""), 10); if (!isNaN(n) && n > maxNum) maxNum = n; });
+      const now = new Date().toISOString();
+      INITIAL_DEMO_PATIENTS.forEach(seed => {
+        all.push(Object.assign(JSON.parse(JSON.stringify(seed)), {
+          id: "P" + String(++maxNum).padStart(3, "0"), doctorId: doctor.id, createdAt: now
+        }));
+      });
+      _savePatients(all);
+    }
+    done.push(doctor.id);
+    localStorage.setItem(DONE_KEY, JSON.stringify(done));
+  } catch (e) { /* storage unavailable: pages still work, just without samples */ }
+})();
 function _savePatients(patients) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
 }
@@ -289,6 +509,14 @@ window.searchPatients = function(query) {
   const patients = _loadPatients();
   if (!_normSearch(query)) return patients;
   return patients.filter(p => window.patientMatchesQuery(p, query));
+};
+
+window.formatDate = function(iso) {
+  // Shared display format for every date in the app: DD MMM YYYY (e.g. 05 Aug 1978)
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  if (!m) return iso ? String(iso) : '';
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return m[3] + ' ' + (MON[parseInt(m[2], 10) - 1] || m[2]) + ' ' + m[1];
 };
 
 window.calculateAge = function(dob) {
@@ -979,6 +1207,13 @@ document.addEventListener('DOMContentLoaded', () => {
     el.setAttribute('title', 'Click to enlarge');
     el.setAttribute('aria-label', 'Enlarge photo' + (label ? ': ' + label : ''));
   };
+  // For previews whose picture changes (forms): on while a real photo is shown, off for the
+  // default avatar or an empty preview.
+  window.setEnlargeable = function (el, label, on) {
+    if (!el) return;
+    if (on) { window.makeEnlargeable(el, label); return; }
+    ['data-enlarge', 'data-enlarge-label', 'tabindex', 'role', 'title', 'aria-label'].forEach(a => el.removeAttribute(a));
+  };
 
   function build() {
     overlay = document.createElement('div');
@@ -1016,6 +1251,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function trigger(e, target) {
+    const src = target.currentSrc || target.getAttribute('src') || '';
+    if (!src || /default-avatar\.svg(\?.*)?$/i.test(src)) return;   // nothing uploaded to show
     e.preventDefault();
     e.stopPropagation();          // e.g. the header account block must not also open "Edit profile"
     open(target.currentSrc || target.getAttribute('src'), target.getAttribute('data-enlarge-label') || target.alt, target);

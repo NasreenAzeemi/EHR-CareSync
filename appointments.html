@@ -12,6 +12,7 @@
   <link href="css/style.css" rel="stylesheet" />
   <script src="js/patients.js"></script>
   <script src="js/appointments.js"></script>
+  <script src="js/motion.js"></script>
 </head>
 <body>
   <!-- Sidebar Navigation -->
@@ -174,15 +175,13 @@
               <div class="invalid-feedback">Choose today or a future date.</div>
             </div>
             <div class="col-sm-5">
-              <label for="apptHour" class="form-label" id="apptTimeLabel">Time <span class="text-danger">*</span></label>
-              <div class="cs-time-input" id="apptTimeGroup" role="group" aria-labelledby="apptTimeLabel" aria-describedby="apptTimeHelp">
-                <input type="number" class="form-control cs-time-part" id="apptHour" min="0" max="23" step="1" inputmode="numeric" placeholder="HH" aria-label="Hour, 00 to 23" autocomplete="off" />
-                <span class="cs-time-sep" aria-hidden="true">:</span>
-                <input type="number" class="form-control cs-time-part" id="apptMinute" min="0" max="59" step="1" inputmode="numeric" placeholder="MM" aria-label="Minutes, 00 to 59" autocomplete="off" />
+              <label for="apptTime" class="form-label">Time <span class="text-danger">*</span></label>
+              <div class="input-group cs-time-group" id="apptTimeGroup">
+                <span class="input-group-text bg-light" aria-hidden="true"><i class="bi bi-clock text-muted"></i></span>
+                <input type="text" class="form-control cs-time-field" id="apptTime" list="apptTimeSlots" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="HH:MM" aria-describedby="apptTimeHelp apptTimeError" />
               </div>
-              <input type="hidden" id="apptTime" />
-              <div class="invalid-feedback" id="apptTimeError">Enter a valid time.</div>
-              <div class="form-text" id="apptTimeHelp">24-hour clock, any minute (e.g. 14:43).</div>
+              <div class="invalid-feedback" id="apptTimeError">Enter a time like 14:30.</div>
+              <div class="form-text" id="apptTimeHelp">24-hour time, e.g. 14:30. Type it or pick a slot (every 15 minutes).</div>
             </div>
             <div class="col-12">
               <label for="apptReason" class="form-label">Reason for visit <span class="text-danger">*</span></label>
@@ -479,49 +478,73 @@
       let forceClose = false;
       let snapshot = '';
 
-      // ---- Time: compact 24-hour "HH : MM" (any minute 00-59), same format as the schedule ----
-      const hourEl = $('apptHour');
-      const minEl = $('apptMinute');
-      const timeHidden = $('apptTime');          // holds the validated "HH:MM" the rest of the page reads
+      // ---- Time: ONE 24-hour "HH:MM" field (same format as the schedule) ----
+      // Suggestions every 15 minutes (native list: arrow keys / tap on mobile), but any valid
+      // minute 00-59 is still accepted so saved appointments are never rejected.
+      const timeEl = $('apptTime');
       const timeGroup = $('apptTimeGroup');
       const timeErr = $('apptTimeError');
       const pad2 = (n) => String(n).padStart(2, '0');
+      (function buildTimeSlots() {
+        const dl = document.createElement('datalist');
+        dl.id = 'apptTimeSlots';
+        for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m += 15) {
+          const o = document.createElement('option');
+          o.value = pad2(h) + ':' + pad2(m);
+          dl.appendChild(o);
+        }
+        timeGroup.insertAdjacentElement('afterend', dl);
+      })();
 
-      function readTime() {
-        const h = hourEl.value.trim(), m = minEl.value.trim();
-        const typedBad = hourEl.validity.badInput || minEl.validity.badInput;
-        if (!h && !m && !typedBad) return { state: 'empty', message: 'Enter a start time, e.g. 14:43.' };
-        const hOk = /^\d{1,2}$/.test(h) && +h <= 23;
-        const mOk = /^\d{1,2}$/.test(m) && +m <= 59;
-        if (hOk && mOk) return { state: 'ok', value: pad2(+h) + ':' + pad2(+m) };
-        if (!h || !m) return { state: 'bad', hBad: !hOk, mBad: !mOk, message: 'Enter both the hour (00\u201323) and the minutes (00\u201359).' };
-        if (!hOk && !mOk) return { state: 'bad', hBad: true, mBad: true, message: 'Not a valid time: hours are 00\u201323 and minutes 00\u201359.' };
-        return { state: 'bad', hBad: !hOk, mBad: !mOk, message: !hOk ? 'Hour must be between 00 and 23.' : 'Minutes must be between 00 and 59.' };
+      // "930" -> "09:30", "1430" -> "14:30", "14" -> "14:00", "2:30 PM" -> "14:30"
+      function normalizeTime(raw) {
+        const v = String(raw || '').trim();
+        let m = /^(\d{1,2})$/.exec(v);
+        if (m) return pad2(+m[1]) + ':00';
+        m = /^(\d{1,2})(\d{2})$/.exec(v);
+        if (m) return pad2(+m[1]) + ':' + m[2];
+        return window.formatApptTime(v);
       }
+      function readTime() {
+        const v = timeEl.value.trim();
+        if (!v) return { state: 'empty', message: 'Enter a start time, e.g. 14:30.' };
+        const n = normalizeTime(v);
+        if (window.isValidApptTime(n)) return { state: 'ok', value: n };
+        return { state: 'bad', message: 'Not a valid time. Use 24-hour time between 00:00 and 23:59, e.g. 14:30.' };
+      }
+      const timeValue = () => { const r = readTime(); return r.state === 'ok' ? r.value : ''; };
       // show = false while typing (no red flags); true on blur / submit
       function syncTime(show, strict) {
         const r = readTime();
-        timeHidden.value = r.state === 'ok' ? r.value : '';
         const flag = show && (r.state === 'bad' || (strict && r.state === 'empty'));
         timeGroup.classList.toggle('is-invalid', flag);
-        hourEl.classList.toggle('is-invalid', flag && (r.state === 'empty' || r.hBad));
-        minEl.classList.toggle('is-invalid', flag && (r.state === 'empty' || r.mBad));
+        timeEl.classList.toggle('is-invalid', flag);
+        timeEl.setAttribute('aria-invalid', flag ? 'true' : 'false');
         if (flag) timeErr.textContent = r.message;
         return r;
       }
       function setTime(value) {
-        const m = /^(\d{2}):(\d{2})$/.exec(window.formatApptTime(value));
-        hourEl.value = m ? m[1] : '';
-        minEl.value = m ? m[2] : '';
+        const t = window.formatApptTime(value);
+        timeEl.value = window.isValidApptTime(t) ? t : '';
         syncTime(false);
       }
-      // Auto-format a valid part when it loses focus ("7" -> "07"); an invalid value is never rewritten
-      [[hourEl, 23], [minEl, 59]].forEach(([el, max]) => {
-        const format = () => { if (/^\d{1,2}$/.test(el.value.trim()) && +el.value <= max) el.value = pad2(+el.value); };
-        el.addEventListener('change', () => { format(); syncTime(true); onSlotChanged(); });
-        el.addEventListener('blur', () => { format(); if (!timeGroup.contains(document.activeElement)) syncTime(!!(hourEl.value || minEl.value || el.validity.badInput)); });
-        el.addEventListener('input', () => { syncTime(false); timeGroup.classList.remove('is-invalid'); hourEl.classList.remove('is-invalid'); minEl.classList.remove('is-invalid'); onSlotChanged(); });
+      timeEl.addEventListener('input', () => {
+        // four digits become "14:30" so the colon never has to be typed (handy on phone keypads);
+        // shorter entries such as "930" or "9" are completed when the field loses focus
+        if (/^\d{4}$/.test(timeEl.value)) timeEl.value = timeEl.value.slice(0, 2) + ':' + timeEl.value.slice(2);
+        syncTime(false);
+        timeGroup.classList.remove('is-invalid');
+        timeEl.classList.remove('is-invalid');
+        onSlotChanged();
       });
+      const commitTime = () => {
+        const r = readTime();
+        if (r.state === 'ok') timeEl.value = r.value;     // "9" / "930" / "2:30 PM" are tidied up
+        syncTime(timeEl.value.trim() !== '');
+        onSlotChanged();
+      };
+      timeEl.addEventListener('change', commitTime);
+      timeEl.addEventListener('blur', commitTime);
 
       // ---- Overlap hints: shown as soon as date + time are valid, and again on save ----
       const warnBox = $('apptFormWarning');
@@ -533,7 +556,7 @@
         setSaveLabel(baseSaveLabel());
         showWarning('');
         if (formLocked) return;
-        const date = dateInput.value, time = timeHidden.value;
+        const date = dateInput.value, time = timeValue();
         if (!date || !time) return;
         const c = window.findAppointmentConflicts(date, time, editingId);
         const names = (list) => list.map(x => (x.patient || (x.patientName || 'another patient')) + ' at ' + (x.time ? fmtTime(x.time) : fmtTime(time))).join(', ');
@@ -680,12 +703,11 @@
         $('apptPatientClear').disabled = locked;
         pInput.disabled = locked;
         dateField().disabled = locked;
-        hourEl.disabled = locked;
-        minEl.disabled = locked;
+        timeEl.disabled = locked;
         statusSel.disabled = locked;
         $('apptStatusHelp').classList.toggle('d-none', !locked);
       }
-      const values = () => JSON.stringify([pId.value, dateInput.value, hourEl.value, minEl.value, $('apptReason').value.trim(), statusSel.value, $('apptNote').value.trim()]);
+      const values = () => JSON.stringify([pId.value, dateInput.value, timeEl.value.trim(), $('apptReason').value.trim(), statusSel.value, $('apptNote').value.trim()]);
 
       function resetForm() {
         delete form.dataset.saved;
@@ -705,7 +727,7 @@
         const patients = window.getAllPatients();
         pInput.disabled = patients.length === 0;
         pInput.placeholder = patients.length ? 'Search by name, patient ID or date of birth' : 'No patients yet \u2013 add a patient first';
-        timeHidden.value = '';
+        timeEl.value = '';
         fillStatus(['Pending', 'Confirmed'], 'Pending');
         $('apptNoteGroup').classList.add('d-none');
         $('apptModalLabel').textContent = 'New appointment';
@@ -766,7 +788,7 @@
         const data = {
           patientId: pId.value,
           date: dateInput.value,
-          time: timeHidden.value,
+          time: timeValue(),
           reason: $('apptReason').value.trim(),
           status: statusSel.value
         };

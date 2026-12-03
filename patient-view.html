@@ -18,6 +18,7 @@
     /* Status badges inside a field sit on their own line below the label, never touching it */
     .record-value .badge { display: inline-block; margin-top: 0.3rem; padding: 0.4em 0.8em; font-size: 0.85rem; line-height: 1.25; vertical-align: middle; }
   </style>
+  <script src="js/motion.js"></script>
 </head>
 <body>
   <div class="d-flex" id="wrapper">
@@ -73,10 +74,7 @@
       const root = document.getElementById('recordRoot');
       const esc = (v) => String(v ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
       const text = (v) => (v && String(v).trim()) ? esc(v) : '<span class="text-muted fw-normal">None recorded</span>';
-      const fmtDate = (iso) => {
-        const d = new Date(iso);
-        return isNaN(d.getTime()) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-      };
+      const fmtDate = (iso) => esc(window.formatDate(iso));
       const field = (label, value, cols = 'col-sm-6 col-lg-4') =>
         `<div class="${cols}"><div class="record-label">${label}</div><div class="record-value">${value}</div></div>`;
       const section = (title, icon, body) => `
@@ -139,7 +137,7 @@
         ? p.radiologyImages.map((src, i) => `
             <div class="mb-3">
               <img src="${esc(src)}" class="scan-img rounded border bg-light" alt="Radiology scan ${i + 1}" />
-            </div>`).join('')
+            </div>`).join('') + '<div class="form-text"><i class="bi bi-zoom-in me-1" aria-hidden="true"></i>Click an image to see it full size.</div>'
         : '<span class="text-muted">No scans or diagnostic images uploaded</span>';
 
       root.innerHTML = `
@@ -197,6 +195,10 @@
       // click the large photo to enlarge it (a real photo only, not the default avatar)
       const photo = root.querySelector('.patient-photo');
       if (photo && p.avatar && !/default-avatar\.svg/i.test(p.avatar)) window.makeEnlargeable(photo, p.firstName + ' ' + p.lastName);
+      // every uploaded scan opens full size too
+      const scanImgs = root.querySelectorAll('.scan-img');
+      scanImgs.forEach((img, i) => window.makeEnlargeable(img,
+        p.firstName + ' ' + p.lastName + ' – radiology scan' + (scanImgs.length > 1 ? ' ' + (i + 1) : '')));
     });
   </script>
 </body>

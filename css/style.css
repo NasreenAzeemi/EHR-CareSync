@@ -13,6 +13,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
+  /* Motion: one place to tune how slowly things move */
+  --motion-quick: 0.3s;   /* colours, borders, focus rings */
+  --motion-base: 0.45s;   /* buttons, links, menu items */
+  --motion-slow: 0.65s;   /* card lift, sidebar slide, dialogs */
+  --motion-ease: cubic-bezier(0.22, 0.61, 0.36, 1);  /* soft ease-out */
   --color-primary: #1674DB;
   --color-primary-hover: #125cb0;
   --color-primary-dark: #102A43;
@@ -56,7 +61,7 @@ h1, h2, h3, h4, h5, h6 {
 a {
   color: var(--color-primary);
   text-decoration: none;
-  transition: color 0.15s ease-in-out;
+  transition: color var(--motion-quick) var(--motion-ease);
 }
 
 a:hover {
@@ -69,7 +74,7 @@ a:hover {
   border-bottom: 1px solid var(--color-border);
   padding: 0.85rem 0;
   box-shadow: var(--shadow-sm);
-  transition: all 0.2s ease;
+  transition: all var(--motion-base) var(--motion-ease);
 }
 
 .cs-navbar .navbar-brand {
@@ -85,7 +90,7 @@ a:hover {
   font-size: 0.925rem;
   padding: 0.5rem 0.9rem !important;
   border-radius: var(--radius-sm);
-  transition: all 0.15s ease;
+  transition: all var(--motion-base) var(--motion-ease);
 }
 
 .cs-navbar .nav-link:hover,
@@ -103,7 +108,7 @@ a:hover {
   border-radius: var(--radius-sm);
   padding: 0.55rem 1.25rem;
   box-shadow: 0 1px 2px rgba(22, 116, 219, 0.2);
-  transition: all 0.15s ease-in-out;
+  transition: all var(--motion-base) var(--motion-ease);
 }
 
 .btn-primary:hover, .btn-primary:focus {
@@ -120,7 +125,7 @@ a:hover {
   font-weight: 600;
   border-radius: var(--radius-sm);
   padding: 0.55rem 1.25rem;
-  transition: all 0.15s ease-in-out;
+  transition: all var(--motion-base) var(--motion-ease);
 }
 
 .btn-outline-primary:hover {
@@ -148,7 +153,7 @@ a:hover {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform var(--motion-slow) var(--motion-ease), box-shadow var(--motion-slow) var(--motion-ease);
 }
 
 .card-hover:hover {
@@ -164,7 +169,7 @@ a:hover {
   padding: 0.55rem 0.85rem;
   color: var(--color-text);
   background-color: #FFFFFF;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--motion-quick) var(--motion-ease), box-shadow var(--motion-quick) var(--motion-ease);
 }
 
 .form-control:focus, .form-select:focus {
@@ -205,7 +210,7 @@ a:hover {
   width: 250px;
   min-width: 250px;
   max-width: 250px;
-  transition: margin 0.25s ease-out;
+  transition: margin var(--motion-slow) var(--motion-ease);
   background-color: #FFFFFF;
   border-right: 1px solid var(--color-border);
 }
@@ -227,7 +232,7 @@ a:hover {
   font-size: 0.925rem;
   margin: 0.15rem 0.65rem;
   border-radius: var(--radius-sm);
-  transition: all 0.15s ease;
+  transition: all var(--motion-base) var(--motion-ease);
 }
 
 #sidebar-wrapper .list-group-item:hover {
@@ -362,7 +367,7 @@ textarea::placeholder {
   color: #4B5768;
   opacity: 1;
   font-style: normal;
-  transition: color 0.12s ease;
+  transition: color var(--motion-quick) var(--motion-ease);
 }
 
 .form-control:focus::placeholder,
@@ -404,7 +409,7 @@ textarea:focus::placeholder {
   font-size: 0.8rem;
   line-height: 1;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color var(--motion-quick) var(--motion-ease), color var(--motion-quick) var(--motion-ease);
 }
 
 .cs-filter-btn:hover,
@@ -461,6 +466,11 @@ textarea:focus::placeholder {
    site's existing dark navy token so the page matches the rest of the app.
    ========================================================================== */
 :root {
+  /* Motion: one place to tune how slowly things move */
+  --motion-quick: 0.3s;   /* colours, borders, focus rings */
+  --motion-base: 0.45s;   /* buttons, links, menu items */
+  --motion-slow: 0.65s;   /* card lift, sidebar slide, dialogs */
+  --motion-ease: cubic-bezier(0.22, 0.61, 0.36, 1);  /* soft ease-out */
   --appt-highlight: var(--color-primary-dark);
 }
 
@@ -542,7 +552,7 @@ textarea:focus::placeholder {
   border-radius: var(--radius-sm);
   background: #FFFFFF;
   color: var(--color-text-muted);
-  transition: all 0.15s ease;
+  transition: all var(--motion-base) var(--motion-ease);
 }
 
 .appt-action:hover:not(:disabled) { color: #FFFFFF; transform: translateY(-1px); }
@@ -582,7 +592,7 @@ textarea:focus::placeholder {
   background: var(--color-primary-light);
   border: 2px solid var(--color-border);
   box-shadow: var(--shadow-sm);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--motion-quick) var(--motion-ease), box-shadow var(--motion-quick) var(--motion-ease);
 }
 
 .cs-avatar-frame.is-default { border-style: dashed; }
@@ -653,7 +663,7 @@ textarea:focus::placeholder {
 
 /* ---- Allergy option cards: selected / focus state ---- */
 .cs-allergy-grid .form-check {
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color var(--motion-quick) var(--motion-ease), background-color var(--motion-quick) var(--motion-ease);
   cursor: pointer;
 }
 .cs-allergy-grid .form-check:hover { border-color: var(--color-primary) !important; }
@@ -781,24 +791,21 @@ textarea:focus::placeholder {
 
 .cs-combo.is-invalid ~ .invalid-feedback { display: block; }
 
-/* ---- Compact appointment time: HH : MM (24-hour) ---- */
-.cs-time-input { display: inline-flex; align-items: center; gap: 0.3rem; max-width: 100%; }
-.cs-time-input .cs-time-part {
-  flex: 0 0 auto;
-  width: 4.4rem;
-  padding-left: 0.5rem;
-  padding-right: 0.35rem;
-  text-align: center;
+/* ---- Appointment time: one 24-hour field with a 15-minute list ---- */
+.cs-time-group { flex-wrap: nowrap; }
+.cs-time-group .cs-time-field {
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
-.cs-time-sep { font-weight: 700; color: var(--color-text-muted); }
-.cs-time-input.is-invalid ~ .invalid-feedback { display: block; }
+.cs-time-group:focus-within .input-group-text { border-color: var(--color-primary); }
+.cs-time-group.is-invalid .input-group-text { border-color: var(--color-danger); }
+.cs-time-group.is-invalid ~ .invalid-feedback { display: block; }
 
 /* ---- Go Back button (same size and look as before; clearer states) ---- */
 .btn[data-go-back] {
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--motion-quick) var(--motion-ease), border-color var(--motion-quick) var(--motion-ease), color var(--motion-quick) var(--motion-ease), transform 0.15s var(--motion-ease);
 }
-.btn[data-go-back] .bi { display: inline-block; transition: transform 0.15s ease; }
+.btn[data-go-back] .bi { display: inline-block; transition: transform var(--motion-base) var(--motion-ease); }
 .btn[data-go-back]:hover {
   color: var(--color-primary-dark);
   background-color: var(--color-primary-light);
@@ -835,8 +842,11 @@ textarea:focus::placeholder {
 .cs-lightbox[hidden] { display: none; }
 .cs-lightbox-close { position: absolute; top: 1rem; right: 1rem; padding: 0.75rem; }
 .cs-lightbox-figure { margin: 0; max-width: 100%; text-align: center; }
+.cs-lightbox:not([hidden]) { animation: cs-lightbox-in var(--motion-base) var(--motion-ease); }
+@keyframes cs-lightbox-in { from { opacity: 0; } to { opacity: 1; } }
 .cs-lightbox-figure img {
   display: block;
+  min-width: min(80vw, 420px);   /* small profile photos are shown at a useful size */
   max-width: min(92vw, 900px);
   max-height: 80vh;
   margin: 0 auto;
@@ -846,3 +856,45 @@ textarea:focus::placeholder {
   box-shadow: var(--shadow-lg);
 }
 .cs-lightbox-figure figcaption { margin-top: 0.75rem; color: #FFFFFF; font-weight: 600; }
+
+/* ---- Slower, softer motion for Bootstrap's own components ----
+   Bootstrap's JavaScript waits for these CSS durations, so dialogs, menus and toasts
+   open and close at the same calm pace as the rest of the site. */
+.fade { transition: opacity var(--motion-base) linear; }
+.modal.fade .modal-dialog { transition: transform var(--motion-slow) var(--motion-ease); }
+.collapsing { transition: height var(--motion-slow) var(--motion-ease); }
+.collapsing.collapse-horizontal { transition: width var(--motion-slow) var(--motion-ease); }
+.offcanvas { transition: transform var(--motion-slow) var(--motion-ease); }
+.accordion-button, .accordion-button::after { transition-duration: var(--motion-base); transition-timing-function: var(--motion-ease); }
+.form-check-input, .form-switch .form-check-input { transition-duration: var(--motion-quick); }
+
+/* People who ask their system for less motion get near-instant changes instead */
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-quick: 0.01s; --motion-base: 0.01s; --motion-slow: 0.01s; }
+}
+
+/* ---- Modern entrance motion (js/motion.js) ----
+   Content fades up slowly the first time it scrolls into view. Uses opacity and the
+   separate `translate` property, so it never fights the cards' hover lift (transform).
+   Keep the selector list in sync with SELECTOR in js/motion.js. */
+:root {
+  --motion-reveal: 0.9s;
+  --motion-reveal-ease: cubic-bezier(0.16, 1, 0.3, 1);   /* long, soft ease-out */
+}
+.cs-motion :is(.hero-saas .container > *, section h2, section h2 + p,
+               #page-content-wrapper h1, #page-content-wrapper h2, .card):not(.is-in) {
+  opacity: 0;
+  translate: 0 22px;
+}
+.cs-motion .cs-reveal {
+  transition: opacity var(--motion-reveal) var(--motion-reveal-ease), translate var(--motion-reveal) var(--motion-reveal-ease);
+}
+.cs-motion .card.cs-reveal {
+  transition: opacity var(--motion-reveal) var(--motion-reveal-ease), translate var(--motion-reveal) var(--motion-reveal-ease),
+              transform var(--motion-slow) var(--motion-ease), box-shadow var(--motion-slow) var(--motion-ease);
+}
+.cs-motion .is-in { opacity: 1; translate: 0 0; }
+
+/* the whole page eases in on arrival instead of appearing at once */
+@keyframes cs-page-in { from { opacity: 0; } to { opacity: 1; } }
+.cs-motion body { animation: cs-page-in 0.6s var(--motion-ease) both; }

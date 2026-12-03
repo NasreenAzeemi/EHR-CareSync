@@ -10,6 +10,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.min.css" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <script src="js/patients.js"></script>
+  <script src="js/motion.js"></script>
 </head>
 <body>
   <!-- Sidebar & Layout -->
@@ -131,7 +132,7 @@
                   <i class="bi bi-receipt fs-3"></i>
                 </div>
                 <div>
-                  <div class="text-muted small fw-semibold text-uppercase" style="font-size: 0.725rem;">Pending Billing</div>
+                  <div class="text-muted small fw-semibold text-uppercase" style="font-size: 0.725rem;">Unpaid Billing</div>
                   <h3 class="fw-bold mb-0 text-dark" id="pendingBillingCount">0</h3>
                 </div>
               </div>
@@ -164,6 +165,10 @@
                   </thead>
                   <tbody id="dashboardTableBody"></tbody>
                 </table>
+              </div>
+              <div class="card-footer bg-white border-0 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                <span class="text-muted" id="dashboardTableCount" role="status"></span>
+                <a href="patients.html" class="fw-semibold text-decoration-none">View all patients <i class="bi bi-arrow-right"></i></a>
               </div>
             </div>
           </div>
@@ -203,9 +208,11 @@
           1: { example: 'Chen' },
           2: { example: 'Female' },
           3: { type: 'select', match: 'exact', options: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] },
-          4: { type: 'select', match: 'exact', options: ['Paid', 'Pending'] }
+          4: { type: 'select', match: 'exact', options: ['Paid', 'Pending', 'Overdue'] }
         }
       });
+
+      const DASHBOARD_ROWS = 5;
 
       function updateDashboard(filterQuery = '') {
         const patients = window.getAllPatients();
@@ -213,13 +220,14 @@
         // Metric calculation
         document.getElementById('totalPatients').textContent = patients.length;
         
-        const allergyTotal = patients.filter(p => (p.allergies && p.allergies.length > 0) || (p.otherAllergies && p.otherAllergies.trim())).length;
+        const allergyTotal = patients.filter(p => (p.allergies && p.allergies.length > 0) || (p.otherAllergies && String(p.otherAllergies).trim())).length;
         document.getElementById('allergyCount').textContent = allergyTotal;
 
-        const vitalsTotal = patients.filter(p => p.vitals && p.vitals.trim().length > 0).length;
+        const vitalsTotal = patients.filter(p => p.vitals && String(p.vitals).trim().length > 0).length;
         document.getElementById('vitalsCount').textContent = vitalsTotal;
 
-        const pendingBilling = patients.filter(p => p.billing && p.billing.status === 'Pending').length;
+        // unpaid = Pending or Overdue
+        const pendingBilling = patients.filter(p => p.billing && (p.billing.status === 'Pending' || p.billing.status === 'Overdue')).length;
         document.getElementById('pendingBillingCount').textContent = pendingBilling;
 
         // Recent patient sidebar widget
@@ -249,6 +257,7 @@
             img.alt = 'Profile photo of ' + p.firstName + ' ' + p.lastName;
             img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
             img.addEventListener('error', () => { box.innerHTML = icon; box.classList.remove('p-0', 'overflow-hidden'); box.classList.add('p-2'); });
+            window.makeEnlargeable(img, p.firstName + ' ' + p.lastName);
             img.src = p.avatar;
             box.classList.remove('p-2');
             box.classList.add('p-0', 'overflow-hidden');
@@ -260,20 +269,25 @@
 
         // Filter for table
         const q = filterQuery.toLowerCase();
-        const filtered = patients.filter(p => 
-          p.firstName.toLowerCase().includes(q) ||
-          p.lastName.toLowerCase().includes(q) ||
-          p.id.toLowerCase().includes(q)
+        const filtered = patients.filter(p =>
+          String(p.firstName || '').toLowerCase().includes(q) ||
+          String(p.lastName || '').toLowerCase().includes(q) ||
+          String(p.id || '').toLowerCase().includes(q)
         );
 
         const tbody = document.getElementById('dashboardTableBody');
         tbody.innerHTML = '';
+        // The dashboard shows a short list; the full list is on the Patients page.
+        // Searching still looks through every patient and shows the first 5 matches.
+        const shown = filtered.slice(0, DASHBOARD_ROWS);
+        document.getElementById('dashboardTableCount').textContent = filtered.length === 0 ? '' :
+          'Showing ' + shown.length + ' of ' + filtered.length + (q ? ' matching' : '') + ' patient' + (filtered.length === 1 ? '' : 's');
         if (filtered.length === 0) {
           tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No records match your search criteria.</td></tr>';
           return;
         }
 
-        filtered.forEach(p => {
+        shown.forEach(p => {
           const age = window.calculateAge(p.dob);
           const tr = document.createElement('tr');
           tr.innerHTML = `
@@ -286,7 +300,9 @@
             <td>
               ${(p.billing && p.billing.status === 'Paid')
                 ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Paid</span>'
-                : '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Pending</span>'}
+                : (p.billing && p.billing.status === 'Overdue')
+                  ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Overdue</span>'
+                  : '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Pending</span>'}
             </td>
             <td class="text-end pe-3">
               <a href="patient-view.html?id=${p.id}" class="btn btn-sm btn-outline-primary me-1" title="View Patient Record"><i class="bi bi-eye"></i></a>

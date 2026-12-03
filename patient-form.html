@@ -11,6 +11,7 @@
   <link href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" rel="stylesheet" />
   <link href="css/style.css" rel="stylesheet" />
   <script src="js/patients.js"></script>
+  <script src="js/motion.js"></script>
 </head>
 <body>
   <!-- Sidebar Navigation -->
@@ -96,7 +97,7 @@
                 </div>
                 <div class="col-md-4">
                   <label for="dob" class="form-label">Date of Birth <span class="text-danger">*</span></label>
-                  <input type="date" class="form-control" id="dob" required />
+                  <input type="text" class="form-control flatpickr" id="dob" placeholder="DD MMM YYYY" data-max-date="today" autocomplete="off" required />
                   <div class="invalid-feedback">Please select a valid date of birth.</div>
                 </div>
                 <div class="col-md-4">
@@ -248,8 +249,9 @@
                   <label for="immunizationDate" class="form-label">Vaccine Administration Date</label>
                   <div class="input-group">
                     <span class="input-group-text bg-light border-end-0"><i class="bi bi-calendar-event text-primary"></i></span>
-                    <input type="text" class="form-control flatpickr border-start-0" id="immunizationDate" placeholder="DD/MM/YYYY" />
+                    <input type="text" class="form-control flatpickr border-start-0" id="immunizationDate" placeholder="DD MMM YYYY" />
                   </div>
+                  <small class="text-muted" style="font-size:0.75rem;">Interactive JavaScript datepicker library integration.</small>
                 </div>
               </div>
             </div>
@@ -277,6 +279,7 @@
               <input class="form-control form-control-sm" type="file" id="radiologyImage" accept="image/*" />
               <div class="mt-2">
                 <img id="radiologyPreview" class="preview-img rounded border d-none" src="" alt="Radiology scan preview" />
+                <div class="form-text d-none" id="radiologyHint"><i class="bi bi-zoom-in me-1" aria-hidden="true"></i>Click the image to see it full size.</div>
               </div>
             </div>
           </div>
@@ -464,6 +467,9 @@
       function renderAvatar(previewSrc) {
         const shown = previewSrc || newAvatar || (avatarRemoved ? DEFAULT_AVATAR : (savedAvatar || DEFAULT_AVATAR));
         avatarPreview.src = shown;
+        // a real photo (new or saved) can be clicked to see it full size
+        const who = ((document.getElementById('firstName') || {}).value || '') + ' ' + ((document.getElementById('lastName') || {}).value || '');
+        window.setEnlargeable(avatarPreview, who.trim() || 'Patient photo', shown !== DEFAULT_AVATAR && !previewSrc);
         avatarFrame.classList.toggle('is-default', shown === DEFAULT_AVATAR);
         avatarFrame.classList.toggle('is-loading', avatarBusy);
         avatarRemoveBtn.disabled = avatarBusy || !(newAvatar || (savedAvatar && !avatarRemoved));
@@ -578,7 +584,10 @@
         }, 0);
       });
 
-      // Radiology scan preview via FileReader
+      // Radiology scan preview via FileReader (click the preview to see it full size)
+      const radHint = document.getElementById('radiologyHint');
+      window.makeEnlargeable(radPreview, 'Radiology scan');
+      function syncRadHint() { radHint.classList.toggle('d-none', radPreview.classList.contains('d-none')); }
       radInput.addEventListener('change', () => {
         const file = radInput.files[0];
         if (file) {
@@ -586,11 +595,13 @@
           reader.onload = (e) => {
             radPreview.src = e.target.result;
             radPreview.classList.remove('d-none');
+            syncRadHint();
           };
           reader.readAsDataURL(file);
         } else {
           radPreview.src = '';
           radPreview.classList.add('d-none');
+          syncRadHint();
         }
       });
 
@@ -640,7 +651,7 @@
             if (rad) rad.checked = true;
           }
 
-          document.getElementById('dob').value = existing.dob || '';
+          { const dobEl = document.getElementById('dob'); if (dobEl._flatpickr) dobEl._flatpickr.setDate(existing.dob || null, false); else dobEl.value = existing.dob || ''; }
           const ageVal = window.calculateAge(existing.dob);
           document.getElementById('age').value = ageVal !== '' ? `${ageVal} years` : '';
 
@@ -686,6 +697,7 @@
           if (existing.radiologyImages && existing.radiologyImages.length > 0) {
             radPreview.src = existing.radiologyImages[0];
             radPreview.classList.remove('d-none');
+            syncRadHint();
           }
           window.CSCharCounter.refreshAll();
         }

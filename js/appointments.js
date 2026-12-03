@@ -9,7 +9,7 @@
   'use strict';
 
   const KEY = 'careSyncAppointments';
-  const SEEDED_KEY = 'careSyncAppointmentsSeeded';   // doctor IDs that already got demo data
+  const SEEDED_KEY = 'careSyncAppointmentsSeededV3'; // doctor IDs that already got the demo schedule
   const DEFAULT_DOCTOR_ID = 'DOC-001';
   const STATUSES = ['Pending', 'Confirmed', 'Completed', 'Cancelled'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -51,46 +51,92 @@
     return 'A' + String(max + 1).padStart(3, '0');
   }
 
-  // Demo appointments for the default doctor, tied to the seeded demo patients.
-  // Dates are relative to "today" so the schedule never looks stale.
+  // Demo schedule: past visits (history) and upcoming ones, matched to the sample patients by
+  // name so it works for every doctor's own copy of them. Dates are relative to "today" so the
+  // schedule never looks stale. Runs once per doctor; a patient who already has appointments
+  // is left alone, and a slot that is already taken is skipped.
+  const DEMO_PLAN = [
+    { name: 'John Doe',         offset: -60, time: '09:00', reason: 'Annual check-up and blood pressure review', status: 'Completed' },
+    { name: 'John Doe',         offset: -1,  time: '09:00', reason: 'Hypertension follow-up \u2013 blood pressure review', status: 'Completed' },
+    { name: 'John Doe',         offset: 30,  time: '09:00', reason: 'Quarterly blood pressure check', status: 'Pending' },
+    { name: 'Emily Smith',      offset: -21, time: '10:30', reason: 'Asthma flare-up follow-up', status: 'Completed' },
+    { name: 'Emily Smith',      offset: 0,   time: '11:30', reason: 'Asthma control check and inhaler technique', status: 'Confirmed' },
+    { name: 'Robert Chen',      offset: -90, time: '14:00', reason: 'Diabetes review \u2013 HbA1c 7.2%, diet advice', status: 'Completed' },
+    { name: 'Robert Chen',      offset: 2,   time: '14:00', reason: 'HbA1c review and medication adjustment', status: 'Pending' },
+    { name: 'Sarah Jenkins',    offset: 4,   time: '10:15', reason: 'Annual health maintenance visit', status: 'Cancelled' },
+    { name: 'Sarah Jenkins',    offset: 11,  time: '10:15', reason: 'Annual health check (rescheduled)', status: 'Confirmed' },
+    { name: 'Margaret Okonkwo', offset: -14, time: '08:45', reason: 'Fall risk assessment and knee pain', status: 'Completed' },
+    { name: 'Margaret Okonkwo', offset: 1,   time: '08:45', reason: 'Atrial fibrillation review and anticoagulation check', status: 'Confirmed' },
+    { name: 'Lukas Hoffmann',   offset: -42, time: '17:00', reason: 'Acute ankle injury assessment', status: 'Completed' },
+    { name: 'Lukas Hoffmann',   offset: -3,  time: '16:30', reason: 'Ankle sprain follow-up after physiotherapy', status: 'Completed' },
+    { name: 'Priya Raman',      offset: -28, time: '09:30', reason: 'Antenatal thyroid check (TSH)', status: 'Completed' },
+    { name: 'Priya Raman',      offset: 3,   time: '09:30', reason: 'Thyroid function check in pregnancy', status: 'Pending' },
+    { name: 'Daniel Moreno',    offset: -10, time: '15:00', reason: 'COPD flare-up \u2013 antibiotics and steroids started', status: 'Completed' },
+    { name: 'Daniel Moreno',    offset: 0,   time: '15:00', reason: 'COPD review and inhaler technique', status: 'Confirmed' },
+    { name: 'Daniel Moreno',    offset: 14,  time: '15:00', reason: 'Spirometry and pulmonary rehab referral', status: 'Pending' },
+    { name: 'Aiko Tanaka',      offset: 6,   time: '13:45', reason: 'Allergy action plan review with parent', status: 'Pending' },
+    { name: 'Samuel Adeyemi',   offset: -35, time: '11:00', reason: 'Anxiety assessment, sertraline started', status: 'Completed' },
+    { name: 'Samuel Adeyemi',   offset: 5,   time: '11:00', reason: 'Anxiety and medication follow-up', status: 'Confirmed' }
+  ];
+
+  // [past visit, upcoming visit] pairs for patients that are not in DEMO_PLAN
+  const GENERIC_VISITS = [
+    ['General consultation and routine bloods', 'Blood test results review'],
+    ['Blood pressure check', 'Blood pressure follow-up'],
+    ['Seasonal allergy symptoms', 'Allergy medication review'],
+    ['Back pain assessment', 'Physiotherapy progress review'],
+    ['Annual health check', 'Vaccination (influenza)'],
+    ['Persistent cough assessment', 'Chest follow-up after antibiotics'],
+    ['Headache and sleep review', 'Medication follow-up']
+  ];
+  const GENERIC_TIMES = ['08:30', '09:15', '10:00', '11:15', '13:30', '14:15', '15:30', '16:15'];
+
   function seedFor(doctor) {
     let seeded = [];
     try { seeded = JSON.parse(localStorage.getItem(SEEDED_KEY) || '[]'); } catch (e) { seeded = []; }
     if (!Array.isArray(seeded)) seeded = [];
     if (seeded.includes(doctor.id)) return;
 
-    if (doctor.id === DEFAULT_DOCTOR_ID) {
-      const plan = [
-        { pid: 'P001', offset: -1, time: '09:00', reason: 'Hypertension follow-up \u2013 blood pressure review', status: 'Completed' },
-        { pid: 'P002', offset: 0,  time: '11:30', reason: 'Asthma control check and inhaler technique', status: 'Confirmed' },
-        { pid: 'P003', offset: 2,  time: '14:00', reason: 'HbA1c review and medication adjustment', status: 'Pending' },
-        { pid: 'P004', offset: 4,  time: '10:15', reason: 'Annual health maintenance visit', status: 'Cancelled' }
-      ];
-      const patients = window.getAllPatients();
-      const all = loadAll();
-      plan.forEach((s) => {
-        const p = patients.find((x) => x.id === s.pid);
-        if (!p) return;       // patient was deleted before the schedule was first opened
-        all.push({
-          id: nextId(all),
-          doctorId: doctor.id,
-          patientId: p.id,
-          patientName: p.firstName + ' ' + p.lastName,
-          date: daysFromToday(s.offset),
-          time: s.time,
-          reason: s.reason,
-          status: s.status,
-          flagged: false,
-          note: '',
-          createdAt: new Date().toISOString()
-        });
+    const patients = window.getAllPatients();
+    const all = loadAll();
+    const mine = all.filter((a) => a.doctorId === doctor.id);
+    const busy = new Set(mine.map((a) => a.patientId));   // patients who already have a schedule
+    const planned = new Set(DEMO_PLAN.map((s) => s.name));
+    // Patients outside the sample list (older or self-entered records) get a short, typical
+    // schedule too: one past visit and one upcoming, spread over different days and times.
+    const plan = DEMO_PLAN.slice();
+    patients
+      .filter((p) => !planned.has(p.firstName + ' ' + p.lastName) && !busy.has(p.id))
+      .forEach((p, i) => {
+        const name = p.firstName + ' ' + p.lastName;
+        const time = GENERIC_TIMES[i % GENERIC_TIMES.length];
+        const pair = GENERIC_VISITS[i % GENERIC_VISITS.length];
+        plan.push({ name: name, offset: -(7 + i * 5), time: time, reason: pair[0], status: 'Completed' });
+        plan.push({ name: name, offset: 1 + i * 2, time: time, reason: pair[1], status: i % 3 === 1 ? 'Pending' : 'Confirmed' });
       });
-      saveAll(all);
-    }
+    plan.forEach((s) => {
+      const p = patients.find((x) => (x.firstName + ' ' + x.lastName) === s.name);
+      if (!p || busy.has(p.id)) return;
+      const date = daysFromToday(s.offset);
+      if (all.some((a) => a.doctorId === doctor.id && a.date === date && a.time === s.time && a.status !== 'Cancelled' && s.status !== 'Cancelled')) return;
+      all.push({
+        id: nextId(all),
+        doctorId: doctor.id,
+        patientId: p.id,
+        patientName: p.firstName + ' ' + p.lastName,
+        date: date,
+        time: s.time,
+        reason: s.reason,
+        status: s.status,
+        flagged: false,
+        note: '',
+        createdAt: new Date().toISOString()
+      });
+    });
+    saveAll(all);
     seeded.push(doctor.id);
     localStorage.setItem(SEEDED_KEY, JSON.stringify(seeded));
   }
-
   function toMinutes(t) {
     const m = /^(\d{2}):(\d{2})$/.exec(t || '');
     return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : NaN;
