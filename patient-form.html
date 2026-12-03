@@ -251,7 +251,7 @@
                     <span class="input-group-text bg-light border-end-0"><i class="bi bi-calendar-event text-primary"></i></span>
                     <input type="text" class="form-control flatpickr border-start-0" id="immunizationDate" placeholder="DD MMM YYYY" />
                   </div>
-                  <small class="text-muted" style="font-size:0.75rem;">Interactive JavaScript datepicker library integration.</small>
+                  <small class="text-muted" style="font-size:0.75rem;">Select date of administration (DD MMM YYYY).</small>
                 </div>
               </div>
             </div>
@@ -743,10 +743,10 @@
         try {
           if (editId) {
             if (!window.updatePatient(editId, patientRecord)) throw new Error('The record could not be updated. It may have been removed.');
-            alert('Patient record updated successfully.');
+            sessionStorage.setItem('csFlashMessage', `Updated clinical record for ${patientRecord.firstName} ${patientRecord.lastName}.`);
           } else {
             if (!window.createPatient(patientRecord)) throw new Error('The record could not be created. Please sign in again.');
-            alert('New patient record registered successfully.');
+            sessionStorage.setItem('csFlashMessage', `Registered new patient: ${patientRecord.firstName} ${patientRecord.lastName}.`);
           }
         } catch (err) {
           const full = err && (err.name === 'QuotaExceededError' || /quota/i.test(String(err.message)));
