@@ -322,8 +322,8 @@
           const billingClass = billingStatus === 'Paid' ? 'bg-success-subtle text-success border-success-subtle'
             : billingStatus === 'Overdue' ? 'bg-danger-subtle text-danger border-danger-subtle'
             : 'bg-warning-subtle text-warning border-warning-subtle';
-          const billingBadge = `<span class="badge ${billingClass} border">${esc(billingStatus)} ($${esc(p.billing?.amount || 0)})</span>`;
-
+          const billingBadge = `<span class="badge ${billingClass} border">${esc(billingStatus)} (€${esc(p.billing?.amount || 0)})</span>`;
+          
           const tr = document.createElement('tr');
           tr.innerHTML = `
             <td class="ps-3 fw-bold text-primary">${esc(p.id)}</td>
