@@ -1,30 +1,19 @@
 // appointments.js – Appointment data management for CareSync
-// -----------------------------------------------------------------
-// Same conventions as patients.js: doctor-scoped, localStorage-backed
-// (key "careSyncAppointments"), and shaped so it can be swapped for REST calls
-// later (GET/POST /appointments, PATCH /appointments/:id).
-// Must be loaded AFTER js/patients.js (needs the auth guard + patient API).
-// Wrapped in an IIFE so it never collides with patients.js top-level names.
 (function () {
   'use strict';
 
   const KEY = 'careSyncAppointments';
-  const SEEDED_KEY = 'careSyncAppointmentsSeededV3'; // doctor IDs that already got the demo schedule
-  const DEFAULT_DOCTOR_ID = 'DOC-001';
+  const SEEDED_KEY = 'careSyncAppointmentsSeededV3'; 
   const STATUSES = ['Pending', 'Confirmed', 'Completed', 'Cancelled'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;          // strict 24-hour "HH:MM", any minute 00-59
-  // Appointments have no stored duration, so "overlapping" means two visits that start less than
-  // this many minutes apart. Visits at exactly the same minute stay blocked (existing behaviour).
+  const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;          
   const OVERLAP_WINDOW_MIN = 15;
 
   function loadAll() {
     try {
       const parsed = JSON.parse(localStorage.getItem(KEY) || '[]');
       return Array.isArray(parsed) ? parsed : [];
-    } catch (e) {
-      return [];
-    }
+    } catch (e) { return []; }
   }
 
   function saveAll(list) {
@@ -51,10 +40,6 @@
     return 'A' + String(max + 1).padStart(3, '0');
   }
 
-  // Demo schedule: past visits (history) and upcoming ones, matched to the sample patients by
-  // name so it works for every doctor's own copy of them. Dates are relative to "today" so the
-  // schedule never looks stale. Runs once per doctor; a patient who already has appointments
-  // is left alone, and a slot that is already taken is skipped.
   const DEMO_PLAN = [
     { name: 'John Doe',         offset: -60, time: '09:00', reason: 'Annual check-up and blood pressure review', status: 'Completed' },
     { name: 'John Doe',         offset: -1,  time: '09:00', reason: 'Hypertension follow-up \u2013 blood pressure review', status: 'Completed' },
@@ -79,7 +64,6 @@
     { name: 'Samuel Adeyemi',   offset: 5,   time: '11:00', reason: 'Anxiety and medication follow-up', status: 'Confirmed' }
   ];
 
-  // [past visit, upcoming visit] pairs for patients that are not in DEMO_PLAN
   const GENERIC_VISITS = [
     ['General consultation and routine bloods', 'Blood test results review'],
     ['Blood pressure check', 'Blood pressure follow-up'],
@@ -98,12 +82,13 @@
     if (seeded.includes(doctor.id)) return;
 
     const patients = window.getAllPatients();
+    if (!patients || patients.length === 0) return; // <--- SAFETY CHECK: Wait for DB to load!
+
     const all = loadAll();
     const mine = all.filter((a) => a.doctorId === doctor.id);
-    const busy = new Set(mine.map((a) => a.patientId));   // patients who already have a schedule
+    const busy = new Set(mine.map((a) => a.patientId));   
     const planned = new Set(DEMO_PLAN.map((s) => s.name));
-    // Patients outside the sample list (older or self-entered records) get a short, typical
-    // schedule too: one past visit and one upcoming, spread over different days and times.
+    
     const plan = DEMO_PLAN.slice();
     patients
       .filter((p) => !planned.has(p.firstName + ' ' + p.lastName) && !busy.has(p.id))
@@ -114,6 +99,7 @@
         plan.push({ name: name, offset: -(7 + i * 5), time: time, reason: pair[0], status: 'Completed' });
         plan.push({ name: name, offset: 1 + i * 2, time: time, reason: pair[1], status: i % 3 === 1 ? 'Pending' : 'Confirmed' });
       });
+      
     plan.forEach((s) => {
       const p = patients.find((x) => (x.firstName + ' ' + x.lastName) === s.name);
       if (!p || busy.has(p.id)) return;
@@ -137,12 +123,12 @@
     seeded.push(doctor.id);
     localStorage.setItem(SEEDED_KEY, JSON.stringify(seeded));
   }
+
   function toMinutes(t) {
     const m = /^(\d{2}):(\d{2})$/.exec(t || '');
     return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : NaN;
   }
 
-  // Other open visits of this doctor on the same day that start within OVERLAP_WINDOW_MIN of `time`
   function nearAppointments(all, doctorId, date, time, excludeId) {
     const t = toMinutes(window.formatApptTime(time));
     if (isNaN(t)) return [];
@@ -151,7 +137,8 @@
       const other = toMinutes(window.formatApptTime(a.time));
       return !isNaN(other) && Math.abs(other - t) < OVERLAP_WINDOW_MIN;
     }).map((a) => {
-      const p = window.getPatientById(a.patientId);
+      // FIXED: Use synchronous cache instead of async getPatientById
+      const p = window.getAllPatients().find(x => x.id === a.patientId);
       return { id: a.id, time: window.formatApptTime(a.time), patient: p ? p.firstName + ' ' + p.lastName : (a.patientName || 'another patient') };
     });
   }
@@ -161,30 +148,26 @@
       ' (visits start less than ' + OVERLAP_WINDOW_MIN + ' minutes apart).';
   }
 
-  // ---- Public API ------------------------------------------------------
   window.APPT_OVERLAP_WINDOW_MIN = OVERLAP_WINDOW_MIN;
-
-  // True for "HH:MM" in 24-hour time with minutes 00-59
   window.isValidApptTime = function (t) { return TIME_RE.test(t || ''); };
 
-  // Live patient search for the appointment form. Matches only identifying fields (first / last /
-  // full name, patient ID, date of birth, phone) - never clinical data. Returns the best matches first.
   function normText(v) {
     return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/\u00df/g, 'ss').toLowerCase().replace(/[,;]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
+  
   function dobForms(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
     if (!m) return [];
     const mon = MONTHS[parseInt(m[2], 10) - 1] || '';
-    return [iso, m[3] + ' ' + mon + ' ' + m[1], m[3] + '/' + m[2] + '/' + m[1], m[3] + '.' + m[2] + '.' + m[1], m[3] + '-' + m[2] + '-' + m[1]]
-      .map(normText);
+    return [iso, m[3] + ' ' + mon + ' ' + m[1], m[3] + '/' + m[2] + '/' + m[1], m[3] + '.' + m[2] + '.' + m[1], m[3] + '-' + m[2] + '-' + m[1]].map(normText);
   }
+
   window.searchPatientsForAppointment = function (query, limit) {
     const tokens = normText(query).split(' ').filter(Boolean);
     if (!tokens.length) return { matches: [], total: 0, tokens: [] };
     const found = [];
-    const dateLike = tokens.some((t) => /\d/.test(t));   // "12 mar 1984": month words may match the date of birth
+    const dateLike = tokens.some((t) => /\d/.test(t));
     window.getAllPatients().forEach((p) => {
       const first = normText(p.firstName), last = normText(p.lastName), id = normText(p.id);
       const idShort = id.replace(/^([a-z]+)0+(?=\d)/, '$1');
@@ -196,8 +179,7 @@
         if (first.startsWith(t) || last.startsWith(t) || id.startsWith(t) || idShort.startsWith(t)) { score += 3; return true; }
         if (first.includes(t) || last.includes(t) || id.includes(t)) { score += 2; return true; }
         const digits = t.replace(/\D/g, '');
-        if (/\d/.test(t) && t.length >= 2 &&
-            (dobs.some((d) => d.includes(t)) || (phone && phone.includes(t)) || (digits.length >= 3 && phoneDigits.includes(digits)))) { score += 1; return true; }
+        if (/\d/.test(t) && t.length >= 2 && (dobs.some((d) => d.includes(t)) || (phone && phone.includes(t)) || (digits.length >= 3 && phoneDigits.includes(digits)))) { score += 1; return true; }
         if (dateLike && !/\d/.test(t) && t.length >= 3 && dobs.some((d) => d.includes(t))) { score += 1; return true; }
         return false;
       });
@@ -208,29 +190,23 @@
     return { matches: found.slice(0, max).map((f) => f.patient), total: found.length, tokens: tokens };
   };
 
-  // Open visits that would clash with a proposed slot. `exact` = same minute (blocked),
-  // `near` = starts within the overlap window (warned). `excludeId` skips the visit being edited.
   window.findAppointmentConflicts = function (date, time, excludeId) {
     const doctor = window.getCurrentDoctor();
     if (!doctor || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !TIME_RE.test(time || '')) return { exact: [], near: [] };
     const all = loadAll();
-    const exact = all.filter((a) => a.doctorId === doctor.id && a.status !== 'Cancelled' && a.id !== excludeId &&
-      a.date === date && window.formatApptTime(a.time) === time);
+    const exact = all.filter((a) => a.doctorId === doctor.id && a.status !== 'Cancelled' && a.id !== excludeId && a.date === date && window.formatApptTime(a.time) === time);
     const near = nearAppointments(all, doctor.id, date, time, excludeId).filter((n) => !exact.some((e) => e.id === n.id));
     return { exact: exact, near: near };
   };
+  
   window.APPOINTMENT_STATUSES = STATUSES;
 
-  // "2026-11-30" -> "30 Nov 2026"
   window.formatApptDate = function (iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
     if (!m) return iso || '';
     return m[3] + ' ' + MONTHS[parseInt(m[2], 10) - 1] + ' ' + m[1];
   };
 
-  // One display format for every appointment time in the system: 24-hour "HH:MM".
-  // Stored values are already "HH:MM"; this also tolerates older or hand-edited
-  // values such as "9:05", "2:30 PM" or "02:30pm" so they never display differently.
   window.formatApptTime = function (value) {
     const raw = String(value == null ? '' : value).trim();
     const m = /^(\d{1,2})[:.](\d{2})(?::\d{2})?\s*([ap])?\.?m?\.?$/i.exec(raw);
@@ -246,21 +222,19 @@
     return String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
   };
 
-  // Appointments of the logged-in doctor, earliest first
   window.getAppointments = function () {
     const doctor = window.getCurrentDoctor();
     if (!doctor) return [];
     seedFor(doctor);
-    return loadAll()
-      .filter((a) => a.doctorId === doctor.id)
-      .sort((a, b) => (a.date + ' ' + a.time).localeCompare(b.date + ' ' + b.time));
+    return loadAll().filter((a) => a.doctorId === doctor.id).sort((a, b) => (a.date + ' ' + a.time).localeCompare(b.date + ' ' + b.time));
   };
 
-  // Returns { ok: true, appointment } or { ok: false, error }
   window.createAppointment = function (data) {
     const doctor = window.getCurrentDoctor();
     if (!doctor) return { ok: false, error: 'You are signed out.' };
-    const patient = window.getPatientById(data.patientId);
+    
+    // FIXED: Use synchronous cache instead of async getPatientById
+    const patient = window.getAllPatients().find(x => x.id === data.patientId);
     if (!patient) return { ok: false, error: 'Select a patient from your directory.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date || '')) return { ok: false, error: 'Enter a valid date.' };
     if (!TIME_RE.test(data.time || '')) return { ok: false, error: 'Enter a valid time between 00:00 and 23:59.' };
@@ -268,10 +242,9 @@
     if (!reason) return { ok: false, error: 'Enter a reason for the visit.' };
     const status = STATUSES.includes(data.status) ? data.status : 'Pending';
 
-    window.getAppointments();   // make sure demo data is in place before we append
+    window.getAppointments();   
     const all = loadAll();
-    const clash = all.find((a) => a.doctorId === doctor.id && a.status !== 'Cancelled' &&
-      a.date === data.date && a.time === data.time);
+    const clash = all.find((a) => a.doctorId === doctor.id && a.status !== 'Cancelled' && a.date === data.date && a.time === data.time);
     if (clash) return { ok: false, error: 'You already have an appointment on ' + window.formatApptDate(data.date) + ' at ' + window.formatApptTime(data.time) + '.' };
     if (!data.allowOverlap) {
       const near = nearAppointments(all, doctor.id, data.date, data.time, null);
@@ -307,7 +280,6 @@
     return true;
   }
 
-  // Completed and Cancelled are final: only open (Pending / Confirmed) visits can change
   window.setAppointmentStatus = function (id, status) {
     if (!STATUSES.includes(status)) return false;
     const current = window.getAppointments().find((a) => a.id === id);
@@ -315,10 +287,6 @@
     return patchAppointment(id, { status: status });
   };
 
-  // Edit an existing appointment in place (never creates a duplicate).
-  // Returns { ok: true, appointment } | { ok: false, error } | { ok: false, conflict: true, conflicts, error }.
-  // Completed / Cancelled visits are final: only the reason and note can change. Cancelling goes
-  // through the separate, confirmed Cancel action - not through Edit.
   window.updateAppointment = function (id, data) {
     const doctor = window.getCurrentDoctor();
     if (!doctor) return { ok: false, error: 'You are signed out.' };
@@ -335,7 +303,7 @@
     if (data.note !== undefined) {
       const note = String(data.note || '').trim().slice(0, 300);
       patch.note = note;
-      if (note && !cur.flagged) patch.flagged = true;      // notes are shown through the flag
+      if (note && !cur.flagged) patch.flagged = true;      
     }
 
     if (closed) {
@@ -345,7 +313,8 @@
       }
     } else {
       const patientId = data.patientId === undefined ? cur.patientId : data.patientId;
-      const patient = window.getPatientById(patientId);
+      // FIXED: Use synchronous cache instead of async getPatientById
+      const patient = window.getAllPatients().find(x => x.id === patientId);
       if (!patient) return { ok: false, error: 'Select a patient from your directory.' };
       const date = data.date === undefined ? cur.date : data.date;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return { ok: false, error: 'Enter a valid date.' };
@@ -356,10 +325,8 @@
       if (status === 'Cancelled') return { ok: false, error: 'Use the Cancel action to cancel an appointment.' };
       if (!STATUSES.includes(status)) return { ok: false, error: 'Choose a valid status.' };
 
-      // Clash checks only when the slot actually moved, so editing a reason never trips over an old overlap
       if (date !== cur.date || time !== window.formatApptTime(cur.time)) {
-        const clash = all.find((a) => a.doctorId === doctor.id && a.id !== id && a.status !== 'Cancelled' &&
-          a.date === date && window.formatApptTime(a.time) === time);
+        const clash = all.find((a) => a.doctorId === doctor.id && a.id !== id && a.status !== 'Cancelled' && a.date === date && window.formatApptTime(a.time) === time);
         if (clash) return { ok: false, error: 'You already have an appointment on ' + window.formatApptDate(date) + ' at ' + time + '.' };
         if (!data.allowOverlap) {
           const near = nearAppointments(all, doctor.id, date, time, id);

@@ -9,6 +9,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.min.css" rel="stylesheet" />
   <link href="css/style.css" rel="stylesheet" />
+  <script src="js/api.js"></script>
   <script src="js/patients.js"></script>
   <script src="js/motion.js"></script>
 </head>
@@ -21,11 +22,11 @@
         <span class="fw-bold" style="color: var(--color-primary-dark);">CareSync EHR</span>
       </div>
       <div class="list-group list-group-flush mt-3">
-        <a href="dashboard.html" class="list-group-item list-group-item-action active"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
+        <a href="dashboard.html" class="list-group-item list-group-item-action"><i class="bi bi-speedometer2 me-2"></i> Dashboard</a>
+        <a href="patients.html" class="list-group-item list-group-item-action active"><i class="bi bi-people me-2"></i> Patients Directory</a>
         <a href="appointments.html" class="list-group-item list-group-item-action"><i class="bi bi-calendar-check me-2"></i> Appointments</a>
-        <a href="patients.html" class="list-group-item list-group-item-action"><i class="bi bi-people me-2"></i> Patients Directory</a>
         <a href="patient-form.html" class="list-group-item list-group-item-action"><i class="bi bi-plus-circle me-2"></i> Add Patient</a>
-        <a href="evaluation.html" class="list-group-item list-group-item-action"><i class="bi bi-clipboard2-check me-2"></i> SUS Evaluation</a>
+        <a href="index.html" class="list-group-item list-group-item-action"><i class="bi bi-house-door me-2"></i> Public Home</a>
         <a href="auth.html#login" data-signout class="list-group-item list-group-item-action text-danger mt-4"><i class="bi bi-box-arrow-right me-2"></i> Sign Out</a>
       </div>
     </nav>
@@ -185,7 +186,7 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script src="js/table-filters.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       // Toggle sidebar
       const sidebarToggle = document.getElementById('sidebarToggle');
       const wrapper = document.getElementById('wrapper');
@@ -322,8 +323,8 @@
           const billingClass = billingStatus === 'Paid' ? 'bg-success-subtle text-success border-success-subtle'
             : billingStatus === 'Overdue' ? 'bg-danger-subtle text-danger border-danger-subtle'
             : 'bg-warning-subtle text-warning border-warning-subtle';
-          const billingBadge = `<span class="badge ${billingClass} border">${esc(billingStatus)} (€${esc(p.billing?.amount || 0)})</span>`;
-          
+          const billingBadge = `<span class="badge ${billingClass} border">${esc(billingStatus)} ($${esc(p.billing?.amount || 0)})</span>`;
+
           const tr = document.createElement('tr');
           tr.innerHTML = `
             <td class="ps-3 fw-bold text-primary">${esc(p.id)}</td>
@@ -365,14 +366,18 @@
         });
       }
 
-      document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+      document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
         if (currentDeleteId) {
-          window.deletePatient(currentDeleteId);
-          currentDeleteId = null;
-          const deleteModalEl = document.getElementById('deleteModal');
-          const modalInstance = bootstrap.Modal.getInstance(deleteModalEl);
-          if (modalInstance) modalInstance.hide();
-          renderList();
+          try {
+            await window.deletePatient(currentDeleteId);
+            currentDeleteId = null;
+            const deleteModalEl = document.getElementById('deleteModal');
+            const modalInstance = bootstrap.Modal.getInstance(deleteModalEl);
+            if (modalInstance) modalInstance.hide();
+            renderList();
+          } catch (err) {
+            alert("Error deleting patient: " + err.message);
+          }
         }
       });
 
@@ -417,6 +422,12 @@
       });
 
       // Initial render
+      try {
+        await window.initPatients();
+      } catch (err) {
+        console.error(err);
+        alert("Failed to load patients. Is Flask running?");
+      }
       renderList();
       if (savedView && savedView.scroll) {
         window.scrollTo({ top: savedView.scroll, behavior: 'instant' });

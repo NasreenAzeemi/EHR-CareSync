@@ -1,17 +1,15 @@
-// patients.js – Complete Patient Data Management & CRUD Engine
+// patients.js — Patient CRUD UI engine (fetch + Flask backend)
 // -----------------------------------------------------------------
 // Scoped to the authenticated doctor's session.
-// Uses localStorage under key "careSyncPatients" for demo persistence.
+// Reads/writes patient data through js/api.js (fetch to /api/patients/*).
 
-const STORAGE_KEY = "careSyncPatients";
+
 const SESSION_KEY = "careSyncSession";
 const LOGIN_PAGE = "auth.html#login";
-const DEFAULT_DOCTOR_ID = "DOC-001"; // owner of the seed data / legacy records
 
 // ---------------------------------------------------------------
-// Authentication Guard
+// Authentication Guard 
 // ---------------------------------------------------------------
-// Returns the logged-in doctor (from the session written by auth.js) or null.
 window.getCurrentDoctor = function() {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
@@ -25,11 +23,12 @@ window.getCurrentDoctor = function() {
 
 window.signOutDoctor = function() {
   localStorage.removeItem(SESSION_KEY);
-  try { sessionStorage.removeItem('careSyncNavTrail'); sessionStorage.removeItem('careSyncRestoreView'); } catch (e) { /* ignore */ }
+  try {
+    sessionStorage.removeItem('careSyncNavTrail');
+    sessionStorage.removeItem('careSyncRestoreView');
+  } catch (e) { /* ignore */ }
 };
 
-// Runs as soon as this script loads: logged-out visitors are sent to the login page
-// and the page is hidden so no patient data is ever shown.
 (function authGuard() {
   if (!window.getCurrentDoctor()) {
     document.documentElement.style.display = "none";
@@ -37,420 +36,104 @@ window.signOutDoctor = function() {
   }
 })();
 
-// Seed data if storage is empty
-const INITIAL_DEMO_PATIENTS = [
-  {
-    id: "P001",
-    doctorId: DEFAULT_DOCTOR_ID,
-    firstName: "John",
-    lastName: "Doe",
-    gender: "Male",
-    dob: "1985-04-12",
-    heightCm: 180,
-    weightKg: 82,
-    bloodGroup: "A+",
-    allergies: ["Penicillin"],
-    medications: ["Lisinopril 10mg daily"],
-    medicalHistory: "Essential hypertension diagnosed in 2018. Well-controlled with ACE inhibitors.",
-    immunizations: ["2023-10-15"],
-    labResults: "CBC: Normal. Fasting glucose: 95 mg/dL. Lipid panel: LDL 110, HDL 52.",
-    radiologyImages: [],
-    vitals: "BP: 128/82 mmHg, HR: 72 bpm, SpO2: 98%, Temp: 36.8 C",
-    billing: { amount: 150, status: "Paid" },
-    avatar: "images/default-avatar.svg"
-  },
-  {
-    id: "P002",
-    doctorId: DEFAULT_DOCTOR_ID,
-    firstName: "Emily",
-    lastName: "Smith",
-    gender: "Female",
-    dob: "1992-11-23",
-    heightCm: 165,
-    weightKg: 58,
-    bloodGroup: "O-",
-    allergies: ["Peanuts", "Latex"],
-    medications: ["Albuterol inhaler PRN"],
-    medicalHistory: "Mild persistent asthma. Seasonal allergic rhinitis.",
-    immunizations: ["2023-09-01"],
-    labResults: "Spirometry: FEV1/FVC 82%. Eosinophils mildly elevated.",
-    radiologyImages: [],
-    vitals: "BP: 116/74 mmHg, HR: 68 bpm, SpO2: 99%, Temp: 36.6 C",
-    billing: { amount: 85, status: "Pending" },
-    avatar: "images/default-avatar.svg"
-  },
-  {
-    id: "P003",
-    doctorId: DEFAULT_DOCTOR_ID,
-    firstName: "Robert",
-    lastName: "Chen",
-    gender: "Male",
-    dob: "1978-08-05",
-    heightCm: 175,
-    weightKg: 76,
-    bloodGroup: "B+",
-    allergies: [],
-    medications: ["Metformin 500mg BID"],
-    medicalHistory: "Type 2 Diabetes Mellitus managed with lifestyle and oral hypoglycemics.",
-    immunizations: ["2023-11-10"],
-    labResults: "HbA1c: 6.8%. Serum creatinine: 0.9 mg/dL. eGFR > 90.",
-    radiologyImages: [],
-    vitals: "BP: 130/84 mmHg, HR: 75 bpm, SpO2: 97%, Temp: 37.0 C",
-    billing: { amount: 210, status: "Paid" },
-    avatar: "images/default-avatar.svg"
-  },
-  {
-    id: "P004",
-    doctorId: DEFAULT_DOCTOR_ID,
-    firstName: "Sarah",
-    lastName: "Jenkins",
-    gender: "Female",
-    dob: "2000-03-18",
-    heightCm: 170,
-    weightKg: 64,
-    bloodGroup: "AB+",
-    allergies: ["Penicillin"],
-    medications: [],
-    medicalHistory: "Annual routine health maintenance. No chronic medical conditions.",
-    immunizations: ["2024-01-20"],
-    labResults: "Comprehensive metabolic panel: All values within normal limits.",
-    radiologyImages: [],
-    vitals: "BP: 112/70 mmHg, HR: 64 bpm, SpO2: 100%, Temp: 36.7 C",
-    billing: { amount: 60, status: "Paid" },
-    avatar: "images/default-avatar.svg"
-  },
-  {
-    id: "P005",
-    doctorId: DEFAULT_DOCTOR_ID,
-    firstName: "Margaret",
-    lastName: "Okonkwo",
-    gender: "Female",
-    dob: "1949-02-27",
-    heightCm: 158,
-    weightKg: 69,
-    bloodGroup: "A-",
-    allergies: ["Sulfa Drugs"],
-    medications: ["Bisoprolol 2.5mg daily", "Apixaban 5mg BID", "Atorvastatin 20mg nightly"],
-    medicalHistory: "Paroxysmal atrial fibrillation since 2019 on anticoagulation. Mild osteoarthritis of both knees. Cataract surgery (right eye) in 2022.",
-    immunizations: ["2024-10-02"],
-    labResults: "INR not required (on apixaban). Creatinine 1.1 mg/dL, eGFR 58. TSH 2.1 mIU/L.",
-    radiologyImages: [],
-    vitals: "BP: 138/86 mmHg, HR: 82 bpm (irregular), SpO2: 96%, Temp: 36.5 C",
-    billing: { amount: 240, status: "Pending" },
-    avatar: "images/default-avatar.svg"
-  },
-  {
-    id: "P006",
-    doctorId: DEFAULT_DOCTOR_ID,
-    firstName: "Lukas",
-    lastName: "Hoffmann",
-    gender: "Male",
-    dob: "1996-07-09",
-    heightCm: 188,
-    weightKg: 84,
-    bloodGroup: "O+",
-    allergies: [],
-    medications: ["Ibuprofen 400mg PRN"],
-    medicalHistory: "Right ankle sprain (grade II) during football, 6 weeks ago. Physiotherapy ongoing. Otherwise healthy.",
-    immunizations: ["2024-03-14"],
-    labResults: "No recent labs required.",
-    radiologyImages: [],
-    vitals: "BP: 122/76 mmHg, HR: 58 bpm, SpO2: 99%, Temp: 36.6 C",
-    billing: { amount: 95, status: "Paid" },
-    avatar: "images/default-avatar.svg"
-  },
-  {
-    id: "P007",
-    doctorId: DEFAULT_DOCTOR_ID,
-    firstName: "Priya",
-    lastName: "Raman",
-    gender: "Female",
-    dob: "1988-12-03",
-    heightCm: 162,
-    weightKg: 61,
-    bloodGroup: "B-",
-    allergies: ["Latex"],
-    medications: ["Levothyroxine 75mcg daily", "Folic acid 400mcg daily"],
-    medicalHistory: "Hashimoto thyroiditis diagnosed 2016, stable on replacement. Currently 24 weeks pregnant, followed jointly with obstetrics.",
-    immunizations: ["2024-09-20"],
-    labResults: "TSH 1.8 mIU/L, free T4 normal. Hb 11.6 g/dL. Glucose tolerance test scheduled.",
-    radiologyImages: [],
-    vitals: "BP: 110/68 mmHg, HR: 84 bpm, SpO2: 99%, Temp: 36.9 C",
-    billing: { amount: 120, status: "Pending" },
-    avatar: "images/default-avatar.svg"
-  },
-  {
-    id: "P008",
-    doctorId: DEFAULT_DOCTOR_ID,
-    firstName: "Daniel",
-    lastName: "Moreno",
-    gender: "Male",
-    dob: "1963-05-30",
-    heightCm: 172,
-    weightKg: 98,
-    bloodGroup: "A+",
-    allergies: ["Peanuts"],
-    medications: ["Tiotropium inhaler daily", "Salbutamol inhaler PRN", "Amlodipine 5mg daily"],
-    medicalHistory: "COPD (GOLD 2), ex-smoker of 30 pack-years, quit 2020. Hypertension. Two exacerbations in the last year.",
-    immunizations: ["2024-10-11"],
-    labResults: "Spirometry: FEV1 62% predicted. CRP 4 mg/L. Chest X-ray: hyperinflation, no consolidation.",
-    radiologyImages: [],
-    vitals: "BP: 142/88 mmHg, HR: 88 bpm, SpO2: 93%, Temp: 36.8 C",
-    billing: { amount: 310, status: "Overdue" },
-    avatar: "images/default-avatar.svg"
-  },
-  {
-    id: "P009",
-    doctorId: DEFAULT_DOCTOR_ID,
-    firstName: "Aiko",
-    lastName: "Tanaka",
-    gender: "Female",
-    dob: "2011-09-15",
-    heightCm: 152,
-    weightKg: 43,
-    bloodGroup: "AB-",
-    allergies: ["Penicillin", "Peanuts"],
-    medications: ["Cetirizine 10mg daily (spring)", "Adrenaline auto-injector 0.3mg (emergency)"],
-    medicalHistory: "Paediatric patient. Severe peanut allergy with one anaphylaxis episode (2019). Seasonal hay fever. Growth on 50th centile.",
-    immunizations: ["2024-08-28"],
-    labResults: "Specific IgE peanut: class 5. Full blood count normal.",
-    radiologyImages: [],
-    vitals: "BP: 104/64 mmHg, HR: 80 bpm, SpO2: 99%, Temp: 36.7 C",
-    billing: { amount: 70, status: "Paid" },
-    avatar: "images/default-avatar.svg"
-  },
-  {
-    id: "P010",
-    doctorId: DEFAULT_DOCTOR_ID,
-    firstName: "Samuel",
-    lastName: "Adeyemi",
-    gender: "Other",
-    dob: "1975-01-21",
-    heightCm: 179,
-    weightKg: 73,
-    bloodGroup: "O-",
-    allergies: [],
-    medications: ["Sertraline 50mg daily", "Omeprazole 20mg daily"],
-    medicalHistory: "Generalised anxiety disorder, improving on SSRI and talking therapy. Gastro-oesophageal reflux. Migraine without aura, 1-2 episodes a month.",
-    immunizations: ["2023-12-05"],
-    labResults: "Liver function tests normal. Vitamin D 18 ng/mL (low), supplement started.",
-    radiologyImages: [],
-    vitals: "BP: 124/80 mmHg, HR: 70 bpm, SpO2: 98%, Temp: 36.6 C",
-    billing: { amount: 135, status: "Paid" },
-    avatar: "images/default-avatar.svg"
-  }
-];
+// ---------------------------------------------------------------
+// Patient data layer — fetch via api.js, in-memory cache for the directory
+// ---------------------------------------------------------------
 
-// Brings one stored record into the shape every page expects (text fields are text,
-// allergies is a list, billing is { status, amount }). Returns true if anything changed.
+let _patientCache = null;    // array of normalized patients from the last fetch
+
+// Brings one backend record into the exact shape every page expects.
 function _normalizePatient(p) {
-  const before = JSON.stringify(p);
+  if (!p || typeof p !== "object") return p;
   const str = (v) => (v == null ? "" : typeof v === "object" ? "" : String(v));
-  if (!p.firstName && !p.lastName && p.name) {
-    const parts = String(p.name).trim().split(/\s+/);
-    p.firstName = parts.shift() || "";
-    p.lastName = parts.join(" ");
-  }
-  p.firstName = str(p.firstName) || "Unnamed";
+
+  p.firstName = str(p.firstName);
   p.lastName = str(p.lastName);
   p.id = str(p.id);
   p.gender = str(p.gender) || "Other";
-  p.dob = str(p.dob || p.dateOfBirth);
-  if (!p.bloodGroup && p.bloodType) p.bloodGroup = p.bloodType;
+  p.dob = str(p.dob);
   p.bloodGroup = str(p.bloodGroup);
-  if (typeof p.allergies === "string") {
-    p.allergies = p.allergies.split(/[,;]/).map(s => s.trim()).filter(s => s && !/^(none|nkda|no known)/i.test(s));
-  } else if (!Array.isArray(p.allergies)) {
-    p.allergies = [];
-  }
+
+  if (!Array.isArray(p.allergies)) p.allergies = [];
   p.allergies = p.allergies.map(a => str(a)).filter(Boolean);
+
   if (p.otherAllergies != null) p.otherAllergies = str(p.otherAllergies);
-  if (p.vitals && typeof p.vitals === "object") {
-    const v = p.vitals;
-    const bits = [];
-    if (v.bp || v.bloodPressure) bits.push("BP: " + (v.bp || v.bloodPressure) + " mmHg");
-    if (v.hr || v.heartRate) bits.push("HR: " + (v.hr || v.heartRate) + " bpm");
-    if (v.spo2 || v.oxygen) bits.push("SpO2: " + (v.spo2 || v.oxygen) + "%");
-    if (v.temp || v.temperature) bits.push("Temp: " + (v.temp || v.temperature) + " C");
-    p.vitals = bits.join(", ");
-  } else {
-    p.vitals = str(p.vitals);
-  }
-  if (typeof p.billing === "string") p.billing = { status: p.billing };
+  p.medicalHistory = str(p.medicalHistory);
+  p.labResults = str(p.labResults);
+  p.vitals = str(p.vitals);
+
+  if (!Array.isArray(p.medications)) p.medications = [];
+  if (!Array.isArray(p.immunizations)) p.immunizations = [];
+  if (!Array.isArray(p.radiologyImages)) p.radiologyImages = [];
+
   if (!p.billing || typeof p.billing !== "object") p.billing = { status: "Pending", amount: 0 };
   const status = str(p.billing.status).toLowerCase();
   p.billing.status = status === "paid" ? "Paid" : status === "overdue" ? "Overdue" : "Pending";
   p.billing.amount = Number(p.billing.amount) || 0;
+
   if (!p.avatar) p.avatar = "images/default-avatar.svg";
-  return JSON.stringify(p) !== before;
+
+  p.heightCm = Number(p.heightCm) || 0;
+  p.weightKg = Number(p.weightKg) || 0;
+
+  return p;
 }
 
-// Loads EVERY stored record (all doctors). Internal use only – never expose directly.
-function _loadAllPatients() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // Records saved before doctor-scoping existed belong to the default doctor;
-        // records saved by older versions (or other apps) are repaired to the current shape
-        let migrated = false;
-        const cleaned = parsed.filter(p => p && typeof p === "object");
-        if (cleaned.length !== parsed.length) migrated = true;
-        cleaned.forEach(p => {
-          if (!p.doctorId) { p.doctorId = DEFAULT_DOCTOR_ID; migrated = true; }
-          if (_normalizePatient(p)) migrated = true;
-        });
-        if (migrated) localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
-        return cleaned;
-      }
-    } catch (e) {
-      console.warn("Storage corrupted, re-initializing demo data:", e);
-    }
-  }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_DEMO_PATIENTS));
-  return JSON.parse(JSON.stringify(INITIAL_DEMO_PATIENTS));
-}
+/**
+ * Prime the in-memory cache from the backend.
+ * Must be awaited once per page before getAllPatients() / searchPatients()
+ * return useful data. Called from patients.html only.
+ */
+window.initPatients = async function() {
+  const list = await window.apiFetchPatients();
+  _patientCache = Array.isArray(list) ? list.map(_normalizePatient) : [];
+  return _patientCache;
+};
 
-// One-time top-up: browsers that saved data before the demo grew to 10 patients get the
-// new demo patients too. Existing records are never changed; a demo patient the doctor
-// deleted earlier is not brought back after this has run once.
-(function topUpDemoPatients() {
-  const DONE_KEY = "careSyncDemoPatientsV2";
-  try {
-    if (localStorage.getItem(DONE_KEY)) return;
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const stored = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(stored) && stored.length > 0) {
-      const has = (s) => stored.some(p => p.firstName === s.firstName && p.lastName === s.lastName && p.dob === s.dob);
-      let maxNum = 0;
-      stored.forEach(p => { const n = parseInt(String(p.id).replace(/\D/g, ""), 10); if (!isNaN(n) && n > maxNum) maxNum = n; });
-      INITIAL_DEMO_PATIENTS.slice(4).forEach(seed => {
-        if (has(seed)) return;
-        const idTaken = stored.some(p => p.id === seed.id);
-        const id = idTaken ? "P" + String(++maxNum).padStart(3, "0") : seed.id;
-        if (!idTaken) maxNum = Math.max(maxNum, parseInt(seed.id.slice(1), 10));
-        stored.push(Object.assign(JSON.parse(JSON.stringify(seed)), { id }));
-      });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-    }
-    localStorage.setItem(DONE_KEY, "1");
-  } catch (e) { /* storage unavailable or corrupt: the normal loader handles it */ }
-})();
-// Every doctor's workspace starts with realistic sample records: the first time a doctor
-// (including a newly registered one) opens the app with no patients, they get their own
-// copy of the demo patients. Runs once per doctor, so deleting them later sticks.
-(function seedDoctorWorkspace() {
-  const DONE_KEY = "careSyncPatientsSeededFor";
-  try {
-    const doctor = window.getCurrentDoctor();
-    if (!doctor) return;
-    let done = JSON.parse(localStorage.getItem(DONE_KEY) || "[]");
-    if (!Array.isArray(done)) done = [];
-    if (done.includes(doctor.id)) return;
-    const all = _loadAllPatients();
-    if (!all.some(p => p.doctorId === doctor.id)) {
-      let maxNum = 0;
-      all.forEach(p => { const n = parseInt(String(p.id).replace(/\D/g, ""), 10); if (!isNaN(n) && n > maxNum) maxNum = n; });
-      const now = new Date().toISOString();
-      INITIAL_DEMO_PATIENTS.forEach(seed => {
-        all.push(Object.assign(JSON.parse(JSON.stringify(seed)), {
-          id: "P" + String(++maxNum).padStart(3, "0"), doctorId: doctor.id, createdAt: now
-        }));
-      });
-      _savePatients(all);
-    }
-    done.push(doctor.id);
-    localStorage.setItem(DONE_KEY, JSON.stringify(done));
-  } catch (e) { /* storage unavailable: pages still work, just without samples */ }
-})();
-function _savePatients(patients) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
-}
-
-// Only the records that belong to the logged-in doctor
-function _loadPatients() {
-  const doctor = window.getCurrentDoctor();
-  if (!doctor) return [];
-  return _loadAllPatients().filter(p => p.doctorId === doctor.id);
-}
-
-// Global CRUD API (every function is limited to the logged-in doctor's patients)
+/** Sync — returns the cached list (empty array if initPatients was not called yet). */
 window.getAllPatients = function() {
-  return _loadPatients();
+  return _patientCache || [];
 };
 
-window.getPatientById = function(id) {
-  return _loadPatients().find(p => p.id === id) || null;
+/** Sync — filter the cache. Keeps the search box instant (no network on every keystroke). */
+window.searchPatients = function(query) {
+  const list = window.getAllPatients();
+  if (!_normSearch(query)) return list;
+  return list.filter(p => window.patientMatchesQuery(p, query));
 };
 
-window.createPatient = function(patientData) {
-  const doctor = window.getCurrentDoctor();
-  if (!doctor) return null;
-  const patients = _loadAllPatients();
-  let maxNum = 0;
-  patients.forEach(p => {
-    const num = parseInt(p.id.replace(/\D/g, ''), 10);
-    if (!isNaN(num) && num > maxNum) maxNum = num;
-  });
-  const newId = "P" + String(maxNum + 1).padStart(3, "0");
-  const newPatient = {
-    ...patientData,
-    id: newId,
-    doctorId: doctor.id,
-    createdAt: new Date().toISOString()
-  };
-  patients.push(newPatient);
-  _savePatients(patients);
-  return newPatient;
+/** Async — fetch one patient by code (e.g. "P001"). Throws err.status===404 if missing. */
+window.getPatientById = async function(id) {
+  if (!id) throw Object.assign(new Error("Missing patient ID."), { status: 400 });
+  const patient = await window.apiFetchPatientById(id);
+  return _normalizePatient(patient);
 };
 
-window.updatePatient = function(id, updatedData) {
-  const doctor = window.getCurrentDoctor();
-  if (!doctor) return false;
-  const patients = _loadAllPatients();
-  const index = patients.findIndex(p => p.id === id && p.doctorId === doctor.id);
-  if (index === -1) return false;
-  patients[index] = {
-    ...patients[index],
-    ...updatedData,
-    id: id,
-    doctorId: patients[index].doctorId,
-    updatedAt: new Date().toISOString()
-  };
-  _savePatients(patients);
-  return true;
+/** Async — create. Returns the created patient (with server-assigned id). */
+window.createPatient = async function(patientData) {
+  const created = await window.apiSavePatient(patientData);
+  return _normalizePatient(created);
 };
 
-window.deletePatient = function(id) {
-  const doctor = window.getCurrentDoctor();
-  if (!doctor) return false;
-  const patients = _loadAllPatients();
-  const remaining = patients.filter(p => !(p.id === id && p.doctorId === doctor.id));
-  if (remaining.length === patients.length) return false;
-  _savePatients(remaining);
-  // Appointments of a deleted patient go with the record (no orphaned or re-used IDs)
-  try {
-    const rawAppts = localStorage.getItem("careSyncAppointments");
-    if (rawAppts) {
-      const appts = JSON.parse(rawAppts);
-      if (Array.isArray(appts)) {
-        localStorage.setItem("careSyncAppointments", JSON.stringify(
-          appts.filter(a => !(a.patientId === id && a.doctorId === doctor.id))
-        ));
-      }
-    }
-  } catch (e) {
-    console.warn("Could not clean up appointments for", id, e);
+/** Async — update. Returns the updated patient. Throws 404 if not found / wrong doctor. */
+window.updatePatient = async function(id, updatedData) {
+  const updated = await window.apiUpdatePatientRecord(id, updatedData);
+  return _normalizePatient(updated);
+};
+
+/** Async — delete. Resolves on success, throws 404 if already gone. */
+window.deletePatient = async function(id) {
+  const res = await window.apiRemovePatient(id);
+  // If successful, instantly remove them from the local cache so the UI updates
+  if (_patientCache) {
+    _patientCache = _patientCache.filter(p => p.id !== id);
   }
-  return true;
+  return res;
 };
 
 // ---------------------------------------------------------------
-// Patient search
+// Patient search helpers (unchanged, operate on cache)
 // ---------------------------------------------------------------
-// Case-, accent- and spacing-insensitive text used for matching.
-// "  JÖSÉ   o'Neil " -> "jose o'neil"
 function _normSearch(v) {
   return String(v == null ? '' : v)
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -461,25 +144,16 @@ function _normSearch(v) {
     .trim();
 }
 
-// Fields searched
-//   * core fields (any length of text matches): first / last / full name, patient ID,
-//     phone and email when a record has them
-//   * keyword fields (need 3+ characters, so a single letter like "e" is matched by
-//     names and IDs only and not by every "male"/"female"): gender, blood group
-//     (an exact blood group such as "o-" always works) and allergy names
-// Free-text clinical notes (history, labs, vitals, allergy descriptions) are
-// deliberately NOT searched, so a query can never surface them.
 function _searchIndex(p) {
   const first = _normSearch(p.firstName);
   const last = _normSearch(p.lastName);
   const id = _normSearch(p.id);
   const core = [
-    first,
-    last,
+    first, last,
     first + ' ' + last,
     last + ' ' + first,
     id,
-    id.replace(/^([a-z]+)0+(?=\d)/, '$1'),          // "p003" also matches "p3"
+    id.replace(/^([a-z]+)0+(?=\d)/, '$1'),
     _normSearch(p.email)
   ];
   const phone = String(p.phone || p.phoneNumber || '');
@@ -492,8 +166,6 @@ function _searchIndex(p) {
   };
 }
 
-// Every word in the query must match somewhere in the record (any order),
-// so "chen rob", "Robert Chen" and "chen, robert" all find the same patient.
 window.patientMatchesQuery = function(patient, query) {
   const tokens = _normSearch(query).split(' ').filter(Boolean);
   if (!tokens.length) return true;
@@ -505,14 +177,10 @@ window.patientMatchesQuery = function(patient, query) {
   );
 };
 
-window.searchPatients = function(query) {
-  const patients = _loadPatients();
-  if (!_normSearch(query)) return patients;
-  return patients.filter(p => window.patientMatchesQuery(p, query));
-};
-
+// ---------------------------------------------------------------
+// Utilities (unchanged)
+// ---------------------------------------------------------------
 window.formatDate = function(iso) {
-  // Shared display format for every date in the app: DD MMM YYYY (e.g. 05 Aug 1978)
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
   if (!m) return iso ? String(iso) : '';
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -526,9 +194,7 @@ window.calculateAge = function(dob) {
   if (isNaN(birth.getTime())) return "";
   let age = now.getFullYear() - birth.getFullYear();
   const m = now.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) {
-    age--;
-  }
+  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
   return age >= 0 ? age : 0;
 };
 
@@ -540,10 +206,8 @@ window.calculateBMI = function(weightKg, heightCm) {
 };
 
 // ---------------------------------------------------------------
-// Shared page behaviour: doctor details in the header + Sign Out
+// Shared page behaviour: doctor details in the header + Sign Out (unchanged)
 // ---------------------------------------------------------------
-// Fills the doctor's name / specialty / avatar wherever a page has the data-doctor-* hooks.
-// Called on load and again after the clinician saves their profile.
 window.applyDoctorHeader = function() {
   const doctor = window.getCurrentDoctor();
   if (doctor) {
@@ -563,27 +227,17 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('click', () => window.signOutDoctor());
   });
 
-  // Ctrl + K (Cmd + K on Mac) jumps to the page's main search field
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
       const target = document.querySelector('[data-shortcut-search]');
-      if (target) {
-        e.preventDefault();
-        target.focus();
-        target.select();
-      }
+      if (target) { e.preventDefault(); target.focus(); target.select(); }
     }
   });
 });
 
 // ===============================================================
-// Go Back: safe in-app navigation (sessionStorage trail, never leaves the EHR)
+// Go Back navigation (unchanged)
 // ===============================================================
-// Every EHR page records itself in a small per-tab trail. "Go Back" links to the page
-// before the current one in that trail, or to the patient directory when there is none
-// (direct visit, bookmark, new tab). Only known EHR pages are ever used as a target.
-// Pages with a search / filters (patients, appointments) save their view when they are left
-// and restore it when the user comes back through Go Back.
 (function () {
   'use strict';
   const TRAIL_KEY = 'careSyncNavTrail';
@@ -609,7 +263,6 @@ document.addEventListener('DOMContentLoaded', () => {
     try { sessionStorage.setItem(TRAIL_KEY, JSON.stringify(t.slice(-30))); } catch (e) { /* ignore */ }
   }
 
-  // Record this page. Returning to a page that is already in the trail cuts the trail back to it.
   const current = here();
   if (PAGES[pageOf(current)] && window.getCurrentDoctor()) {
     let trail = readTrail();
@@ -628,7 +281,6 @@ document.addEventListener('DOMContentLoaded', () => {
     saveView: function (page, state) {
       try { sessionStorage.setItem('careSyncView:' + page, JSON.stringify(state)); } catch (e) { /* ignore */ }
     },
-    // Returns the saved view only when the user arrived through Go Back
     takeView: function (page) {
       try {
         if (sessionStorage.getItem(RESTORE_KEY) !== page) return null;
@@ -649,24 +301,20 @@ document.addEventListener('DOMContentLoaded', () => {
         try { sessionStorage.setItem(RESTORE_KEY, pageOf(target)); } catch (e) { /* ignore */ }
       });
     });
-    // a restore request that nobody picked up must not leak into a later visit
     setTimeout(() => { try { sessionStorage.removeItem(RESTORE_KEY); } catch (e) { /* ignore */ } }, 0);
   });
 })();
 
 // ===============================================================
-// Clinician profile: data layer (own profile only)
+// Clinician profile: data layer (own profile only — localStorage, unchanged)
 // ===============================================================
-// Profiles live in the existing doctor-account store (localStorage "careSyncUsers", the same
-// records auth.js signs in against). The signed-in doctor is taken from the session, NEVER from
-// an ID passed by the page, so a clinician can only ever change their own record.
 (function () {
   'use strict';
   const USERS = 'careSyncUsers';
   const EDITABLE = ['fullName', 'email', 'phone', 'title', 'specialty', 'department', 'bio', 'avatar'];
   const LIMITS = { fullName: 100, email: 120, phone: 25, title: 60, specialty: 80, department: 80, bio: 500 };
   const AVATAR_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-  const AVATAR_MAX_CHARS = 400000;   // ~300 KB: the page downsizes to 256 px, so real photos are far smaller
+  const AVATAR_MAX_CHARS = 400000;
 
   function readUsers() {
     try {
@@ -675,7 +323,6 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) { return []; }
   }
 
-  // Remove control characters and anything tag-like; keep line breaks only where allowed
   function clean(v, multiline) {
     let t = String(v == null ? '' : v).replace(/<[^>]*>/g, '').replace(/[<>]/g, '');
     t = multiline ? t.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '')
@@ -688,7 +335,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return typeof v === 'string' && v.length <= AVATAR_MAX_CHARS && AVATAR_RE.test(v);
   };
 
-  // Safe copy of the signed-in doctor's profile (never includes the password)
   window.getDoctorProfile = function () {
     const doctor = window.getCurrentDoctor();
     if (!doctor) return null;
@@ -709,10 +355,6 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   };
 
-  // Update the signed-in doctor's own profile. `changes` may contain ONLY the editable keys;
-  // anything else (id, username, role, password, createdAt ...) is ignored, and keys that are not
-  // supplied are left exactly as they are. `avatar: null` removes the photo.
-  // Returns { ok: true, profile } or { ok: false, error, errors: { field: message } }.
   window.updateOwnDoctorProfile = function (changes) {
     const doctor = window.getCurrentDoctor();
     if (!doctor) return { ok: false, error: 'You are signed out. Please sign in again.' };
@@ -771,7 +413,6 @@ document.addEventListener('DOMContentLoaded', () => {
     next.updatedAt = new Date().toISOString();
     users[idx] = next;
 
-    // Keep the session snapshot (name / email / specialty shown across the app) in step
     let sessionRaw = null;
     try { sessionRaw = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { sessionRaw = null; }
     try {
@@ -790,7 +431,7 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 
 // ===============================================================
-// Clinician avatar in the header (and any other [data-doctor-name] account block)
+// Clinician avatar in the header (unchanged)
 // ===============================================================
 (function () {
   'use strict';
@@ -822,7 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const img = document.createElement('img');
       img.alt = 'Profile photo of ' + shortName;
       img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
-      img.addEventListener('error', () => showIcon(box));   // broken image -> keep the default icon
+      img.addEventListener('error', () => showIcon(box));
       window.makeEnlargeable(img, shortName);
       img.src = profile.avatar;
       box.classList.remove('p-2');
@@ -834,7 +475,7 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 
 // ===============================================================
-// Clinician "Edit profile" (reuses the Bootstrap modal + the photo-field styles of the patient form)
+// Clinician "Edit profile" modal (unchanged — localStorage-based)
 // ===============================================================
 document.addEventListener('DOMContentLoaded', () => {
   'use strict';
@@ -845,7 +486,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
   const $ = (id) => document.getElementById(id);
 
-  // ---- Markup (same classes as the existing appointment / patient modals) ----
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal fade" id="docProfileModal" tabindex="-1" aria-labelledby="docProfileModalLabel" aria-hidden="true">
       <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -964,10 +604,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const changeBtn = $('docPhotoChange');
   const removeBtn = $('docPhotoRemove');
 
-  let profile = null;        // what is saved right now
-  let savedAvatar = '';      // saved custom photo ('' = default avatar)
-  let pendingAvatar = null;  // photo chosen in this session, not saved yet
-  let removeSaved = false;   // "Remove photo" pressed; the saved photo is only deleted on Save
+  let profile = null;
+  let savedAvatar = '';
+  let pendingAvatar = null;
+  let removeSaved = false;
   let busyPhoto = false;
   let saving = false;
   let snapshot = '';
@@ -996,7 +636,6 @@ document.addEventListener('DOMContentLoaded', () => {
     $('docBioCount').textContent = n + ' / 500 characters';
   }
 
-  // ---- Photo ----
   function renderPhoto(tempSrc) {
     const shown = tempSrc || pendingAvatar || (removeSaved ? DEFAULT_AVATAR : (savedAvatar || DEFAULT_AVATAR));
     preview.src = shown;
@@ -1014,7 +653,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function showPhotoError(msg) { photoError.textContent = msg; photoError.hidden = false; frame.classList.add('is-invalid'); }
   function clearPhotoError() { photoError.textContent = ''; photoError.hidden = true; frame.classList.remove('is-invalid'); }
 
-  // Centre-crop to a square (no stretching) and downscale; re-encoding also guarantees a real image
   function prepareAvatar(url) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -1068,7 +706,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   removeBtn.addEventListener('click', () => {
     pendingAvatar = null;
-    removeSaved = !!savedAvatar;     // flagged only: the saved photo stays until the form is saved
+    removeSaved = !!savedAvatar;
     clearPhotoError();
     renderPhoto();
     changeBtn.focus();
@@ -1079,7 +717,6 @@ document.addEventListener('DOMContentLoaded', () => {
     removeBtn.focus();
   });
 
-  // ---- Open / fill ----
   function fill() {
     profile = window.getDoctorProfile();
     if (!profile) return;
@@ -1108,7 +745,6 @@ document.addEventListener('DOMContentLoaded', () => {
   modalEl.addEventListener('shown.bs.modal', () => $('docFullName').focus());
   $('docBio').addEventListener('input', updateBioCount);
 
-  // ---- Leaving with unsaved changes ----
   modalEl.addEventListener('hide.bs.modal', (e) => {
     if (forceClose || !isDirty()) return;
     e.preventDefault();
@@ -1118,14 +754,13 @@ document.addEventListener('DOMContentLoaded', () => {
   $('docCancelBtn').addEventListener('click', () => bootstrap.Modal.getOrCreateInstance(modalEl).hide());
   $('docKeepEditingBtn').addEventListener('click', () => { discardBar.classList.add('d-none'); $('docFullName').focus(); });
   $('docDiscardBtn').addEventListener('click', () => {
-    forceClose = true;                // nothing was saved, so the stored profile is untouched
+    forceClose = true;
     bootstrap.Modal.getOrCreateInstance(modalEl).hide();
   });
 
-  // ---- Save ----
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (saving || busyPhoto) return;      // prevents duplicate submissions
+    if (saving || busyPhoto) return;
     clearFieldErrors();
     saving = true;
     saveBtn.disabled = true;
@@ -1152,14 +787,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (first) first.focus();
       return;
     }
-    window.applyDoctorHeader();           // header name, specialty and avatar update immediately
-    // the form stays locked (saving = true) until the dialog has closed, so a double-click cannot save twice
+    window.applyDoctorHeader();
     forceClose = true;
     bootstrap.Modal.getOrCreateInstance(modalEl).hide();
     toast('Profile updated.');
   });
 
-  // ---- Entry points: sidebar item + the existing header account block ----
   const signOut = document.querySelector('#sidebar-wrapper [data-signout]');
   if (signOut && !document.querySelector('[data-edit-profile]')) {
     const link = document.createElement('a');
@@ -1189,11 +822,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ===============================================================
-// Photo enlargement (patients and clinicians)
+// Photo enlargement / lightbox (unchanged)
 // ===============================================================
-// Any image marked with data-enlarge opens in a simple full-screen viewer on click / Enter / Space.
-// Close with Esc, the X button or a click outside the photo. Esc closes only the viewer, never
-// a dialog that is open underneath it.
 (function () {
   'use strict';
   let overlay = null, img = null, caption = null, closeBtn = null, opener = null;
@@ -1207,8 +837,6 @@ document.addEventListener('DOMContentLoaded', () => {
     el.setAttribute('title', 'Click to enlarge');
     el.setAttribute('aria-label', 'Enlarge photo' + (label ? ': ' + label : ''));
   };
-  // For previews whose picture changes (forms): on while a real photo is shown, off for the
-  // default avatar or an empty preview.
   window.setEnlargeable = function (el, label, on) {
     if (!el) return;
     if (on) { window.makeEnlargeable(el, label); return; }
@@ -1252,9 +880,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function trigger(e, target) {
     const src = target.currentSrc || target.getAttribute('src') || '';
-    if (!src || /default-avatar\.svg(\?.*)?$/i.test(src)) return;   // nothing uploaded to show
+    if (!src || /default-avatar\.svg(\?.*)?$/i.test(src)) return;
     e.preventDefault();
-    e.stopPropagation();          // e.g. the header account block must not also open "Edit profile"
+    e.stopPropagation();
     open(target.currentSrc || target.getAttribute('src'), target.getAttribute('data-enlarge-label') || target.alt, target);
   }
   document.addEventListener('click', (e) => {

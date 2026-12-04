@@ -1,28 +1,5 @@
-// auth.js – Complete Doctor Authentication, Validation & Recovery
-const USERS_KEY = 'careSyncUsers';
+// auth.js – Doctor Authentication connected to Flask + PostgreSQL
 const SESSION_KEY = 'careSyncSession';
-
-// Doctor accounts live in localStorage (demo). The default account is created on first use.
-function getUsers() {
-  let users = [];
-  try {
-    users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
-  } catch (e) {
-    users = [];
-  }
-  if (!Array.isArray(users) || users.length === 0) {
-    users = [{
-      id: 'DOC-001',
-      username: 'dr.smith',
-      email: 'dr.smith@caresync.org',
-      fullName: 'Dr. Alexander Smith, MD',
-      password: 'Password123!',
-      specialty: 'Internal Medicine'
-    }];
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
-  }
-  return users;
-}
 
 document.addEventListener('DOMContentLoaded', () => {
   // Password visibility toggle helpers
@@ -36,7 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.innerHTML = isPwd ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
     });
   };
-
   setupToggle('loginTogglePwd', 'loginPassword');
   setupToggle('regTogglePwd', 'regPassword');
 
@@ -55,60 +31,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const pct = (score / 5) * 100;
       strengthBar.style.width = pct + '%';
-      if (pct <= 40) {
-        strengthBar.className = 'progress-bar bg-danger';
-      } else if (pct <= 80) {
-        strengthBar.className = 'progress-bar bg-warning';
-      } else {
-        strengthBar.className = 'progress-bar bg-success';
-      }
+      if (pct <= 40) strengthBar.className = 'progress-bar bg-danger';
+      else if (pct <= 80) strengthBar.className = 'progress-bar bg-warning';
+      else strengthBar.className = 'progress-bar bg-success';
     });
   }
 
   // Cross-tab switching helpers
   const showTab = (tabId) => {
     const tabEl = document.querySelector(tabId);
-    if (tabEl) {
-      const tab = new bootstrap.Tab(tabEl);
-      tab.show();
-    }
+    if (tabEl) new bootstrap.Tab(tabEl).show();
   };
 
-  document.getElementById('forgotLink')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    showTab('#forgot-tab');
-  });
+  document.getElementById('forgotLink')?.addEventListener('click', (e) => { e.preventDefault(); showTab('#forgot-tab'); });
+  document.getElementById('registerLink')?.addEventListener('click', (e) => { e.preventDefault(); showTab('#register-tab'); });
+  document.getElementById('backToLoginFromReg')?.addEventListener('click', (e) => { e.preventDefault(); showTab('#login-tab'); });
+  document.getElementById('backToLoginFromForgot')?.addEventListener('click', (e) => { e.preventDefault(); showTab('#login-tab'); });
+  document.getElementById('backToLoginFromConfirm')?.addEventListener('click', (e) => { e.preventDefault(); showTab('#login-tab'); });
 
-  document.getElementById('registerLink')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    showTab('#register-tab');
-  });
+  if (window.location.hash === '#register') showTab('#register-tab');
+  else if (window.location.hash === '#forgot') showTab('#forgot-tab');
+  else if (window.location.hash === '#login') showTab('#login-tab');
 
-  document.getElementById('backToLoginFromReg')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    showTab('#login-tab');
-  });
-
-  document.getElementById('backToLoginFromForgot')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    showTab('#login-tab');
-  });
-
-  document.getElementById('backToLoginFromConfirm')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    showTab('#login-tab');
-  });
-
-  // Check URL hash on load
-  if (window.location.hash === '#register') {
-    showTab('#register-tab');
-  } else if (window.location.hash === '#forgot') {
-    showTab('#forgot-tab');
-  } else if (window.location.hash === '#login') {
-    showTab('#login-tab');
-  }
-
-  // Form validation helper
   const validateForm = (form) => {
     if (!form.checkValidity()) {
       form.classList.add('was-validated');
@@ -118,49 +62,57 @@ document.addEventListener('DOMContentLoaded', () => {
     return true;
   };
 
-  // Login handler
+  // ---------------------------------------------------------
+  // LOGIN (Connected to PostgreSQL)
+  // ---------------------------------------------------------
   const loginForm = document.getElementById('loginForm');
-  loginForm?.addEventListener('submit', (e) => {
+  loginForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!validateForm(loginForm)) return;
 
-    const emailUser = document.getElementById('loginEmail').value.trim().toLowerCase();
+    const username = document.getElementById('loginEmail').value.trim();
     const password = document.getElementById('loginPassword').value;
     const errorBox = document.getElementById('loginError');
+    const submitBtn = loginForm.querySelector('button[type="submit"]');
 
-    const user = getUsers().find(u =>
-      (u.username.toLowerCase() === emailUser || (u.email || '').toLowerCase() === emailUser) &&
-      u.password === password
-    );
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Signing In...';
 
-    if (!user) {
+    try {
+      // Send to Flask!
+      const data = await window.apiLogin({ username: username, password: password });
+      if (errorBox) errorBox.classList.add('d-none');
+
+      // Save the real DB user to localStorage so patients.js can read it
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        user: {
+          id: data.user.id, 
+          username: data.user.username,
+          fullName: data.user.full_name,
+          email: data.user.email,
+          role: 'Doctor',
+          specialty: 'General Practice'
+        },
+        token: 'flask-session'
+      }));
+
+      window.location.href = 'dashboard.html';
+    } catch (err) {
       if (errorBox) {
-        errorBox.textContent = 'Invalid username/email or password.';
+        errorBox.textContent = err.message;
         errorBox.classList.remove('d-none');
       }
-      return;
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Dashboard';
     }
-    if (errorBox) errorBox.classList.add('d-none');
-
-    // Session carries the doctor's ID so every page only shows that doctor's patients
-    localStorage.setItem(SESSION_KEY, JSON.stringify({
-      user: {
-        id: user.id,
-        username: user.username,
-        fullName: user.fullName,
-        email: user.email,
-        role: 'Doctor',
-        specialty: user.specialty
-      },
-      token: 'demo-token-' + Date.now()
-    }));
-
-    window.location.href = 'dashboard.html';
   });
 
-  // Registration handler
+  // ---------------------------------------------------------
+  // REGISTER (Connected to PostgreSQL)
+  // ---------------------------------------------------------
   const regForm = document.getElementById('registerForm');
-  regForm?.addEventListener('submit', (e) => {
+  regForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!validateForm(regForm)) return;
 
@@ -176,46 +128,47 @@ document.addEventListener('DOMContentLoaded', () => {
       p2Input.setCustomValidity('');
     }
 
-    const users = getUsers();
-    const username = document.getElementById('regUsername').value.trim();
-    const email = document.getElementById('regEmail').value.trim();
-    if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
-      alert('Username already taken.');
-      return;
-    }
-    if (users.some(u => (u.email || '').toLowerCase() === email.toLowerCase())) {
-      alert('Email already registered.');
-      return;
-    }
-    const maxNum = users.reduce((m, u) => Math.max(m, parseInt(String(u.id).replace(/\D/g, ''), 10) || 0), 0);
-    users.push({
-      id: 'DOC-' + String(maxNum + 1).padStart(3, '0'),
-      username: username,
-      email: email,
-      fullName: document.getElementById('regName').value.trim(),
-      password: p1,
-      specialty: document.getElementById('regSpecialization').value.trim() || 'General Practice',
-      createdAt: new Date().toISOString()
-    });
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    const submitBtn = regForm.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
 
-    alert('Registration submitted! Please verify your institutional email address to complete activation.');
-    showTab('#confirm-tab');
+    try {
+      const data = await window.apiRegister({
+        username: document.getElementById('regUsername').value.trim(),
+        email: document.getElementById('regEmail').value.trim(),
+        full_name: document.getElementById('regName').value.trim(),
+        password: p1,
+        confirm_password: p2
+      });
+
+      alert(data.message || 'Registration submitted! Check the terminal for the email link.');
+      showTab('#confirm-tab');
+    } catch (err) {
+      alert("Registration failed: " + err.message);
+    } finally {
+      submitBtn.disabled = false;
+    }
   });
 
-  // Forgot password handler
+  // ---------------------------------------------------------
+  // FORGOT PASSWORD (Connected to PostgreSQL)
+  // ---------------------------------------------------------
   const forgotForm = document.getElementById('forgotForm');
-  forgotForm?.addEventListener('submit', (e) => {
+  forgotForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!validateForm(forgotForm)) return;
 
     const email = document.getElementById('forgotEmail').value.trim();
-    alert(`Password reset instructions have been dispatched to ${email}.`);
-    showTab('#login-tab');
-  });
+    const submitBtn = forgotForm.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
 
-  // Resend verification email
-  document.getElementById('resendConfirmBtn')?.addEventListener('click', () => {
-    alert('Verification link resent to your email address.');
+    try {
+      const data = await window.apiForgotPassword(email);
+      alert(data.message || `Password reset instructions sent.`);
+      showTab('#login-tab');
+    } catch (err) {
+      alert("Error: " + err.message);
+    } finally {
+      submitBtn.disabled = false;
+    }
   });
 });
