@@ -283,7 +283,10 @@
   window.setAppointmentStatus = function (id, status) {
     if (!STATUSES.includes(status)) return false;
     const current = window.getAppointments().find((a) => a.id === id);
-    if (!current || current.status === 'Completed' || current.status === 'Cancelled') return false;
+    if (!current) return false;
+    // reopening a cancelled visit must not collide with another visit at the same time
+    if (current.status === 'Cancelled' && status !== 'Cancelled' &&
+        window.findAppointmentConflicts(current.date, window.formatApptTime(current.time), id).exact.length) return false;
     return patchAppointment(id, { status: status });
   };
 
@@ -295,7 +298,6 @@
     const cur = all.find((a) => a.id === id && a.doctorId === doctor.id);
     if (!cur) return { ok: false, error: 'This appointment no longer exists.' };
 
-    const closed = cur.status === 'Completed' || cur.status === 'Cancelled';
     const reason = String(data.reason == null ? cur.reason : data.reason).trim();
     if (!reason) return { ok: false, error: 'Enter a reason for the visit.' };
     const patch = { reason: reason };
@@ -306,26 +308,23 @@
       if (note && !cur.flagged) patch.flagged = true;      
     }
 
-    if (closed) {
-      const changed = (k) => data[k] !== undefined && String(data[k]) !== String(cur[k]);
-      if (changed('patientId') || changed('date') || changed('time') || changed('status')) {
-        return { ok: false, error: cur.status + ' visits are final: only the reason and note can be changed.' };
-      }
-    } else {
+    // Completed and cancelled visits can be corrected too (e.g. a mistake while entering them)
+    {
       const patientId = data.patientId === undefined ? cur.patientId : data.patientId;
-      // FIXED: Use synchronous cache instead of async getPatientById
       const patient = window.getAllPatients().find(x => x.id === patientId);
       if (!patient) return { ok: false, error: 'Select a patient from your directory.' };
       const date = data.date === undefined ? cur.date : data.date;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return { ok: false, error: 'Enter a valid date.' };
-      if (date !== cur.date && date < isoDate(new Date())) return { ok: false, error: 'Choose today or a future date.' };
       const time = data.time === undefined ? window.formatApptTime(cur.time) : data.time;
       if (!TIME_RE.test(time || '')) return { ok: false, error: 'Enter a valid time between 00:00 and 23:59.' };
       const status = data.status === undefined ? cur.status : data.status;
-      if (status === 'Cancelled') return { ok: false, error: 'Use the Cancel action to cancel an appointment.' };
       if (!STATUSES.includes(status)) return { ok: false, error: 'Choose a valid status.' };
-
-      if (date !== cur.date || time !== window.formatApptTime(cur.time)) {
+      // a visit that is still to happen must be today or later; completed / cancelled ones may be in the past
+      if ((status === 'Pending' || status === 'Confirmed') && date !== cur.date && date < isoDate(new Date())) {
+        return { ok: false, error: 'Choose today or a future date.' };
+      }
+      const moved = date !== cur.date || time !== window.formatApptTime(cur.time) || cur.status === 'Cancelled';
+      if (status !== 'Cancelled' && moved) {
         const clash = all.find((a) => a.doctorId === doctor.id && a.id !== id && a.status !== 'Cancelled' && a.date === date && window.formatApptTime(a.time) === time);
         if (clash) return { ok: false, error: 'You already have an appointment on ' + window.formatApptDate(date) + ' at ' + time + '.' };
         if (!data.allowOverlap) {

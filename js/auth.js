@@ -86,12 +86,17 @@ document.addEventListener('DOMContentLoaded', () => {
       // Save the real DB user to localStorage so patients.js can read it
       localStorage.setItem(SESSION_KEY, JSON.stringify({
         user: {
-          id: data.user.id, 
+          id: data.user.id,
           username: data.user.username,
           fullName: data.user.full_name,
           email: data.user.email,
           role: 'Doctor',
-          specialty: 'General Practice'
+          specialty: data.user.specialty || '',
+          phone: data.user.phone || '',
+          title: data.user.title || '',
+          department: data.user.department || '',
+          bio: data.user.bio || '',
+          avatar: data.user.avatar || ''
         },
         token: 'flask-session'
       }));
@@ -136,10 +141,12 @@ document.addEventListener('DOMContentLoaded', () => {
         username: document.getElementById('regUsername').value.trim(),
         email: document.getElementById('regEmail').value.trim(),
         full_name: document.getElementById('regName').value.trim(),
+        specialty: ((document.getElementById('regSpecialty') || document.querySelector('[name="specialty"]') || {}).value || '').trim(),
         password: p1,
         confirm_password: p2
       });
 
+      try { sessionStorage.setItem('careSyncPendingEmail', document.getElementById('regEmail').value.trim()); } catch (e) { /* ignore */ }
       alert(data.message || 'Registration submitted! Check the terminal for the email link.');
       showTab('#confirm-tab');
     } catch (err) {
@@ -147,6 +154,26 @@ document.addEventListener('DOMContentLoaded', () => {
     } finally {
       submitBtn.disabled = false;
     }
+  });
+
+  // ---------------------------------------------------------
+  // RESEND VERIFICATION LINK (any button / link whose text contains "Resend")
+  // ---------------------------------------------------------
+  Array.from(document.querySelectorAll('button, a')).filter((el) => /resend/i.test(el.textContent)).forEach((el) => {
+    el.addEventListener('click', async (e) => {
+      e.preventDefault();
+      let email = '';
+      try { email = sessionStorage.getItem('careSyncPendingEmail') || ''; } catch (err) { /* ignore */ }
+      if (!email) email = (document.getElementById('regEmail') || {}).value || '';
+      if (!email) email = window.prompt('Enter the email address you registered with:') || '';
+      if (!email.trim()) return;
+      try {
+        const data = await window.apiResendVerification(email.trim());
+        alert(data.message || 'A new confirmation link has been sent. Check the terminal.');
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    });
   });
 
   // ---------------------------------------------------------

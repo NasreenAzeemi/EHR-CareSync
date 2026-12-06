@@ -22,6 +22,8 @@ window.getCurrentDoctor = function() {
 };
 
 window.signOutDoctor = function() {
+  // end the login on the server too (otherwise the cookie stays valid after Sign Out)
+  try { if (typeof window.apiLogout === 'function') window.apiLogout().catch(function () {}); } catch (e) { /* ignore */ }
   localStorage.removeItem(SESSION_KEY);
   try {
     sessionStorage.removeItem('careSyncNavTrail');
@@ -306,7 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 
 // ===============================================================
-// Clinician profile: data layer (own profile only — localStorage, unchanged)
+// Clinician profile: data layer (own profile, saved in the database through /api/me)
 // ===============================================================
 (function () {
   'use strict';
@@ -335,41 +337,55 @@ document.addEventListener('DOMContentLoaded', () => {
     return typeof v === 'string' && v.length <= AVATAR_MAX_CHARS && AVATAR_RE.test(v);
   };
 
+  // The profile now lives in the database: the session copy below is filled at login,
+  // refreshed from /api/me on every page load and updated after every save.
+  function sessionUserFrom(u) {
+    return {
+      id: u.id, username: u.username, fullName: u.full_name, email: u.email, role: 'Doctor',
+      specialty: u.specialty || '', phone: u.phone || '', title: u.title || '',
+      department: u.department || '', bio: u.bio || '', avatar: u.avatar || ''
+    };
+  }
+
+  window.saveSessionUser = function (u) {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { raw = null; }
+    raw = raw || { token: 'flask-session' };
+    raw.user = sessionUserFrom(u);
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(raw)); } catch (e) { /* storage full: ignore */ }
+  };
+
   window.getDoctorProfile = function () {
     const doctor = window.getCurrentDoctor();
     if (!doctor) return null;
-    const rec = readUsers().find(u => u.id === doctor.id) || {};
     return {
       id: doctor.id,
-      username: rec.username || doctor.username || '',
+      username: doctor.username || '',
       role: doctor.role || 'Doctor',
-      fullName: rec.fullName || doctor.fullName || '',
-      email: rec.email || doctor.email || '',
-      phone: rec.phone || '',
-      title: rec.title || '',
-      specialty: rec.specialty || doctor.specialty || '',
-      department: rec.department || '',
-      bio: rec.bio || '',
-      avatar: window.isValidDoctorAvatar(rec.avatar) ? rec.avatar : '',
-      updatedAt: rec.updatedAt || ''
+      fullName: doctor.fullName || '',
+      email: doctor.email || '',
+      phone: doctor.phone || '',
+      title: doctor.title || '',
+      specialty: doctor.specialty || '',
+      department: doctor.department || '',
+      bio: doctor.bio || '',
+      avatar: window.isValidDoctorAvatar(doctor.avatar) ? doctor.avatar : '',
+      updatedAt: ''
     };
   };
 
-  window.updateOwnDoctorProfile = function (changes) {
+  // Saves through PUT /api/me. Returns a Promise of { ok, profile } or { ok:false, error, errors }.
+  window.updateOwnDoctorProfile = async function (changes) {
     const doctor = window.getCurrentDoctor();
     if (!doctor) return { ok: false, error: 'You are signed out. Please sign in again.' };
     changes = changes && typeof changes === 'object' ? changes : {};
-
-    const users = readUsers();
-    const idx = users.findIndex(u => u.id === doctor.id);
-    if (idx === -1) return { ok: false, error: 'Your account could not be found. Please sign in again.' };
 
     const errors = {};
     const patch = {};
     EDITABLE.forEach(key => {
       if (!Object.prototype.hasOwnProperty.call(changes, key)) return;
       if (key === 'avatar') {
-        if (changes.avatar === null || changes.avatar === '') patch.avatar = null;
+        if (changes.avatar === null || changes.avatar === '') patch.avatar = '';
         else if (window.isValidDoctorAvatar(changes.avatar)) patch.avatar = changes.avatar;
         else errors.avatar = 'The photo is not a valid JPG, PNG or WebP image, or is too large.';
         return;
@@ -384,12 +400,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if ('email' in patch) {
       if (!patch.email) errors.email = 'Enter your email address.';
       else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(patch.email)) errors.email = 'Enter a valid email address, e.g. name@hospital.org.';
-      else {
-        const lower = patch.email.toLowerCase();
-        const taken = users.some((u, i) => i !== idx &&
-          ((u.email || '').toLowerCase() === lower || String(u.username || '').toLowerCase() === lower));
-        if (taken) errors.email = 'This email address is already used by another account.';
-      }
     }
     if ('phone' in patch && patch.phone) {
       const digits = patch.phone.replace(/\D/g, '');
@@ -402,32 +412,39 @@ document.addEventListener('DOMContentLoaded', () => {
         errors[key] = 'Use at most ' + LIMITS[key] + ' characters.';
       }
     });
-
     if (Object.keys(errors).length) return { ok: false, error: 'Please correct the highlighted fields.', errors: errors };
 
-    const next = Object.assign({}, users[idx]);
-    Object.keys(patch).forEach(key => {
-      if (key === 'avatar' && patch.avatar === null) delete next.avatar;
-      else next[key] = patch[key];
-    });
-    next.updatedAt = new Date().toISOString();
-    users[idx] = next;
-
-    let sessionRaw = null;
-    try { sessionRaw = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { sessionRaw = null; }
+    const payload = {};
+    Object.keys(patch).forEach(key => { payload[key === 'fullName' ? 'full_name' : key] = patch[key]; });
     try {
-      localStorage.setItem(USERS, JSON.stringify(users));
-      if (sessionRaw && sessionRaw.user && sessionRaw.user.id === doctor.id) {
-        sessionRaw.user.fullName = next.fullName;
-        sessionRaw.user.email = next.email;
-        sessionRaw.user.specialty = next.specialty;
-        localStorage.setItem(SESSION_KEY, JSON.stringify(sessionRaw));
+      const data = await window.apiUpdateMe(payload);
+      window.saveSessionUser(data.user);
+    } catch (err) {
+      if (err.status === 401) {
+        window.signOutDoctor();
+        return { ok: false, error: 'Your session has expired. Please sign in again.' };
       }
-    } catch (e) {
-      return { ok: false, error: 'The browser storage is full, so nothing was saved. Try a smaller photo.' };
+      if (err.status === 409) return { ok: false, error: err.message, errors: { email: err.message } };
+      return { ok: false, error: err.message || 'The profile could not be saved.' };
     }
     return { ok: true, profile: window.getDoctorProfile() };
   };
+
+  // On every page load: ask the server who is logged in. No valid login -> back to the login page
+  // (this removes the "remembered" account that the browser kept after the server forgot it).
+  function verifySession() {
+    if (typeof window.apiMe !== 'function') return;
+    window.apiMe().then(function (data) {
+      if (data && data.user) {
+        window.saveSessionUser(data.user);
+        if (typeof window.applyDoctorHeader === 'function') window.applyDoctorHeader();
+      }
+    }).catch(function (err) {
+      if (err && err.status === 401) { window.signOutDoctor(); window.location.replace(LOGIN_PAGE); }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verifySession);
+  else verifySession();
 })();
 
 // ===============================================================
@@ -758,7 +775,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bootstrap.Modal.getOrCreateInstance(modalEl).hide();
   });
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (saving || busyPhoto) return;
     clearFieldErrors();
@@ -770,7 +787,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pendingAvatar) changes.avatar = pendingAvatar;
     else if (removeSaved) changes.avatar = null;
 
-    const result = window.updateOwnDoctorProfile(changes);
+    const result = await window.updateOwnDoctorProfile(changes);
 
     if (!result.ok) {
       saving = false;

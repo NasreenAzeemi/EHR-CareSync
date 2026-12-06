@@ -2,7 +2,8 @@
 (function () {
   'use strict';
 
-  const API_BASE = window.CARESYNC_API_BASE || 'http://localhost:5000/api';
+    // same hostname as the page (localhost or 127.0.0.1) so the login cookie is always sent
+  const API_BASE = window.CARESYNC_API_BASE || ('http://' + (window.location.hostname || 'localhost') + ':5000/api');
 
   async function request(path, options = {}) {
     const url = API_BASE + path;
@@ -12,6 +13,7 @@
       headers: { ...(options.headers || {}) },
     };
     
+    if (options.keepalive) init.keepalive = true;   // lets the sign-out request finish while the page changes
     if (options.body !== undefined) {
       init.headers['Content-Type'] = 'application/json';
       init.body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
@@ -50,11 +52,20 @@
 
   // Auth + SUS 
   window.apiLogin          = (creds)       => request('/login',           { method: 'POST', body: creds });
-  window.apiLogout         = ()            => request('/logout',          { method: 'POST' });
+  window.apiLogout         = ()            => request('/logout',          { method: 'POST', keepalive: true });
   window.apiMe             = ()            => request('/me');
   window.apiRegister       = (data)        => request('/register',        { method: 'POST', body: data });
   window.apiForgotPassword = (email)       => request('/forgot-password', { method: 'POST', body: { email } });
   window.apiResetPassword  = (token, data) => request('/reset-password/' + encodeURIComponent(token), { method: 'POST', body: data });
+  window.apiUpdateMe           = (data)  => request('/me', { method: 'PUT', body: data });
+  window.apiResendVerification = (email) => request('/resend-verification', { method: 'POST', body: { email } });
+
+  // Appointments (backend)
+  window.apiFetchAppointments  = ()          => request('/appointments');
+  window.apiCreateAppointment  = (data)      => request('/appointments', { method: 'POST', body: data });
+  window.apiUpdateAppointmentById = (id, d)  => request('/appointments/' + encodeURIComponent(id), { method: 'PUT', body: d });
+  window.apiDeleteAppointment  = (id)        => request('/appointments/' + encodeURIComponent(id), { method: 'DELETE' });
+
   window.apiSusSubmit      = (data)        => request('/sus',             { method: 'POST', body: data });
   window.apiSusResults     = ()            => request('/sus/results');
 
