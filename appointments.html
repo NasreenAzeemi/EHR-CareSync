@@ -387,7 +387,7 @@
       const findView = (id) => window.getAppointments().map(withPatient).find(a => a.id === id);
       const summary = (a) => `${a.name} \u2013 ${fmtDate(a.date)}, ${fmtTime(a.time)}`;
 
-      tbody.addEventListener('click', (e) => {
+      tbody.addEventListener('click', async (e) => {
         if (e.target.closest('#clearAllFilters')) {
           searchInput.value = '';
           statusFilter.value = '';
@@ -404,7 +404,7 @@
         if (btn.dataset.action === 'edit') {
           openEdit(a);
         } else if (btn.dataset.action === 'complete') {
-          if (window.setAppointmentStatus(id, 'Completed')) toast(`Marked complete: ${summary(a)}`);
+          if (await window.setAppointmentStatus(id, 'Completed')) toast(`Marked complete: ${summary(a)}`);
           render();
         } else if (btn.dataset.action === 'cancel') {
           $('cancelModalSummary').textContent = summary(a) + ' \u2013 ' + a.reason;
@@ -418,23 +418,23 @@
         }
       });
 
-      $('cancelConfirmBtn').addEventListener('click', () => {
+      $('cancelConfirmBtn').addEventListener('click', async () => {
         const a = findView(activeId);
-        if (a && window.setAppointmentStatus(activeId, 'Cancelled')) toast(`Cancelled: ${summary(a)}`);
+        if (a && await window.setAppointmentStatus(activeId, 'Cancelled')) toast(`Cancelled: ${summary(a)}`);
         modal('cancelModal').hide();
         render();
       });
 
-      $('flagSaveBtn').addEventListener('click', () => {
+      $('flagSaveBtn').addEventListener('click', async () => {
         const a = findView(activeId);
-        if (a && window.flagAppointment(activeId, true, $('flagNote').value)) toast(`Flagged: ${summary(a)}`);
+        if (a && await window.flagAppointment(activeId, true, $('flagNote').value)) toast(`Flagged: ${summary(a)}`);
         modal('flagModal').hide();
         render();
       });
 
-      $('flagRemoveBtn').addEventListener('click', () => {
+      $('flagRemoveBtn').addEventListener('click', async () => {
         const a = findView(activeId);
-        if (a && window.flagAppointment(activeId, false)) toast(`Flag removed: ${summary(a)}`);
+        if (a && await window.flagAppointment(activeId, false)) toast(`Flag removed: ${summary(a)}`);
         modal('flagModal').hide();
         render();
       });
@@ -780,7 +780,7 @@
       $('apptKeepEditingBtn').addEventListener('click', () => { $('apptDiscardBar').classList.add('d-none'); $('apptReason').focus(); });
       $('apptDiscardBtn').addEventListener('click', () => { forceClose = true; modal('apptModal').hide(); });
 
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (form.dataset.saved) return;       // already saved; the dialog is closing (no double submit)
         const err = $('apptFormError');
@@ -817,7 +817,7 @@
         }
 
         if (overlapAck === data.date + '|' + data.time) data.allowOverlap = true;   // already warned, user confirmed
-        const result = editingId ? window.updateAppointment(editingId, data) : window.createAppointment(data);
+        const result = editingId ? await window.updateAppointment(editingId, data) : await window.createAppointment(data);
         if (!result.ok) {
           if (result.conflict) {
             overlapAck = data.date + '|' + data.time;
@@ -848,6 +848,7 @@
       // Fetch patients from the database before drawing appointments
       try {
         await window.initPatients();
+        await window.initAppointments();
       } catch (err) {
         console.error("Failed to load patients for appointments", err);
       }
