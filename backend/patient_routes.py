@@ -1,6 +1,7 @@
 
 # Patient CRUD blueprint: PostgreSQL + parameterized queries + doctor isolation.
 
+import json
 from datetime import datetime
 
 import psycopg
@@ -8,6 +9,7 @@ from psycopg.types.json import Jsonb
 from flask import Blueprint, request, jsonify, session
 
 from database import db
+from validators import check_data_image, clean_image_ref
 
 patient_bp = Blueprint("patients", __name__, url_prefix="/api/patients")
 
@@ -40,36 +42,14 @@ FIELD_MAP = {
     "avatar":         "avatar",
 }
 
-# Safety net: create the table if Step 1 SQL was not run. No-op if it already exists.
-
-with db() as _conn:
-    _conn.execute("""
-        CREATE TABLE IF NOT EXISTS patients (
-            id               SERIAL PRIMARY KEY,
-            doctor_id        INTEGER NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
-            first_name       TEXT NOT NULL DEFAULT '',
-            last_name        TEXT NOT NULL DEFAULT '',
-            gender           TEXT NOT NULL DEFAULT 'Other',
-            dob              DATE,
-            height_cm        NUMERIC(5,1),
-            weight_kg        NUMERIC(5,1),
-            blood_group      TEXT,
-            allergies        JSONB NOT NULL DEFAULT '[]'::jsonb,
-            other_allergies  TEXT NOT NULL DEFAULT '',
-            medical_history  TEXT NOT NULL DEFAULT '',
-            medications      JSONB NOT NULL DEFAULT '[]'::jsonb,
-            immunizations    JSONB NOT NULL DEFAULT '[]'::jsonb,
-            lab_results      TEXT NOT NULL DEFAULT '',
-            radiology_images JSONB NOT NULL DEFAULT '[]'::jsonb,
-            vitals           TEXT NOT NULL DEFAULT '',
-            billing          JSONB NOT NULL DEFAULT '{"amount":0,"status":"Pending"}'::jsonb,
-            avatar           TEXT NOT NULL DEFAULT 'images/default-avatar.svg',
-            created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )""")
-    # Existing databases: remove the old "DEFAULT 1" so a patient can never silently land on doctor 1
-    _conn.execute("ALTER TABLE patients ALTER COLUMN doctor_id DROP DEFAULT")
-    _conn.execute("CREATE INDEX IF NOT EXISTS patients_doctor_id_idx ON patients (doctor_id)")
+# Size limits (the database tables are created in database.py)
+TEXT_LIMITS = {
+    "first_name": (100, "First name"), "last_name": (100, "Last name"),
+    "medical_history": (3000, "Medical history"), "lab_results": (2000, "Lab results"),
+    "other_allergies": (500, "Other allergies"), "blood_group": (10, "Blood group"), "vitals": (2000, "Vitals"),
+}
+MAX_RADIOLOGY_IMAGES = 5
+MAX_LIST_JSON = 20000   # max size of the allergies / medications / immunizations lists
 
 
 # ---------------------------------------------------------------------------
@@ -126,11 +106,22 @@ def _coerce(col, value):
         v = str(value or "Other").strip().capitalize()
         return v if v in ("Male", "Female", "Other") else "Other"
 
-    if col in ("allergies", "medications", "immunizations", "radiology_images"):
+    if col == "radiology_images":
+        if value is None:
+            value = []
+        if not isinstance(value, list):
+            value = [value]
+        if len(value) > MAX_RADIOLOGY_IMAGES:
+            raise ValueError(f"A patient can have at most {MAX_RADIOLOGY_IMAGES} radiology images.")
+        return Jsonb([_clean_image_item(v) for v in value])
+
+    if col in ("allergies", "medications", "immunizations"):
         if value is None:
             return Jsonb([])
         if not isinstance(value, list):
             value = [value]
+        if len(json.dumps(value)) > MAX_LIST_JSON:
+            raise ValueError(f"The {col} list is too long.")
         return Jsonb(value)
 
     if col == "billing":
@@ -147,11 +138,27 @@ def _coerce(col, value):
 
     if col == "avatar":
         s = str(value or "").strip()
-        return s or "images/default-avatar.svg"
+        return clean_image_ref(s) if s else "images/default-avatar.svg"
 
-    if value is None:
-        return ""
-    return str(value).strip() if isinstance(value, str) else value
+    s = "" if value is None else (value.strip() if isinstance(value, str) else str(value))
+    if col in TEXT_LIMITS and len(s) > TEXT_LIMITS[col][0]:
+        raise ValueError(f"{TEXT_LIMITS[col][1]} must be at most {TEXT_LIMITS[col][0]} characters.")
+    return s
+
+
+def _clean_image_item(item):
+    """One radiology image: a data-URL / built-in path, or an object whose data URLs are checked."""
+    if isinstance(item, str):
+        return clean_image_ref(item)
+    if isinstance(item, dict):
+        for v in item.values():
+            if isinstance(v, str):
+                if v.startswith("data:"):
+                    check_data_image(v)
+                elif len(v) > 2000:
+                    raise ValueError("Images must be JPEG, PNG or WebP.")
+        return item
+    raise ValueError("Images must be JPEG, PNG or WebP.")
 
 
 def _validate(data):
