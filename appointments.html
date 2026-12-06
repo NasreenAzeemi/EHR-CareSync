@@ -195,7 +195,7 @@
                 <option value="Pending">Pending</option>
                 <option value="Confirmed">Confirmed</option>
               </select>
-              <div class="form-text d-none" id="apptStatusHelp">Completed and cancelled visits are final. Use Cancel on the schedule to cancel a visit.</div>
+              <div class="form-text d-none" id="apptStatusHelp">Changing a completed or cancelled visit back to Pending or Confirmed re-opens it.</div>
             </div>
             <div class="col-12 d-none" id="apptNoteGroup">
               <label for="apptNote" class="form-label">Notes</label>
@@ -244,7 +244,7 @@
         <div class="modal-body p-4">
           <p class="mb-1">Cancel this appointment?</p>
           <p class="fw-semibold mb-1" id="cancelModalSummary"></p>
-          <p class="text-muted small mb-0">The slot is released and the visit is marked Cancelled. A cancelled appointment cannot be re-opened.</p>
+          <p class="text-muted small mb-0">The slot is released and the visit is marked Cancelled. You can re-open it later by editing the appointment and choosing another status.</p>
         </div>
         <div class="modal-footer bg-light border-top py-2">
           <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Keep appointment</button>
@@ -355,7 +355,6 @@
         }
 
         tbody.innerHTML = shown.map(a => {
-          const closed = a.status === 'Completed' || a.status === 'Cancelled';
           const who = esc(a.name);
           const patientCell = a.hasRecord
             ? `<a href="patient-view.html?id=${encodeURIComponent(a.patientId)}" class="fw-semibold text-decoration-none">${who}</a><div class="small text-muted">${esc(a.patientId)}</div>`
@@ -370,9 +369,9 @@
               <td><span class="appt-pill ${PILL[a.status] || ''}">${esc(a.status)}</span></td>
               <td class="text-end pe-3 text-nowrap">
                 <button type="button" class="appt-action act-edit" data-action="edit" title="Edit appointment" aria-label="Edit appointment"><i class="bi bi-pencil"></i></button>
-                <button type="button" class="appt-action act-complete" data-action="complete" ${closed ? 'disabled' : ''} title="Mark complete" aria-label="Mark appointment with ${who} complete"><i class="bi bi-check-lg"></i></button>
+                <button type="button" class="appt-action act-complete" data-action="complete" ${a.status === 'Completed' ? 'disabled' : ''} title="Mark complete" aria-label="Mark appointment with ${who} complete"><i class="bi bi-check-lg"></i></button>
                 <button type="button" class="appt-action act-flag ${a.flagged ? 'is-flagged' : ''}" data-action="flag" title="${a.flagged ? 'Edit flag / note' : 'Flag or add note'}" aria-label="${a.flagged ? 'Edit flag for' : 'Flag or add a note to'} appointment with ${who}" aria-pressed="${a.flagged ? 'true' : 'false'}"><i class="bi ${a.flagged ? 'bi-flag-fill' : 'bi-flag'}"></i></button>
-                <button type="button" class="appt-action act-cancel" data-action="cancel" ${closed ? 'disabled' : ''} title="Cancel appointment" aria-label="Cancel appointment with ${who}"><i class="bi bi-x-lg"></i></button>
+                <button type="button" class="appt-action act-cancel" data-action="cancel" ${a.status === 'Cancelled' ? 'disabled' : ''} title="Cancel appointment" aria-label="Cancel appointment with ${who}"><i class="bi bi-x-lg"></i></button>
               </td>
             </tr>`;
         }).join('');
@@ -474,7 +473,7 @@
 
       let editingId = null;        // null = booking a new appointment
       let editingOriginal = null;  // the saved appointment while editing
-      let formLocked = false;      // completed / cancelled visits: only reason + note can change
+      let formLocked = false;      // kept for the code below; the form is never locked now (mistakes can be corrected)
       let overlapAck = null;       // "date|time" the user has already been warned about
       let forceClose = false;
       let snapshot = '';
@@ -750,16 +749,16 @@
         const p = window.getAllPatients().find(x => x.id === a.patientId);
         if (p) choosePatient(p);
         else { pInput.placeholder = 'This patient record was removed \u2013 search for a patient'; }
-        setDateMin(a.date < todayIso() ? a.date : 'today');
+        setDateMin(closed ? '2000-01-01' : (a.date < todayIso() ? a.date : 'today'));
         setDateValue(a.date);
         setTime(a.time);
         $('apptReason').value = a.reason || '';
         window.CSCharCounter.refresh($('apptReason'));
-        fillStatus(closed ? [a.status] : ['Pending', 'Confirmed', 'Completed'], a.status);
+        fillStatus(['Pending', 'Confirmed', 'Completed', 'Cancelled'], a.status);
         $('apptNoteGroup').classList.remove('d-none');
         $('apptNote').value = a.note || '';
         window.CSCharCounter.refresh($('apptNote'));
-        setLocked(closed);
+        setLocked(false);
         snapshot = values();
         modal('apptModal').show();
       }
@@ -801,7 +800,7 @@
         const dateChanged = !editingOriginal || data.date !== editingOriginal.date;
         const bad = {
           apptPatient: !formLocked && !patientOk,
-          apptDate: !formLocked && (!data.date || (dateChanged && data.date < todayIso())),
+          apptDate: !data.date || (dateChanged && data.date < todayIso() && (data.status === 'Pending' || data.status === 'Confirmed')),
           apptTime: !formLocked && t.state !== 'ok',
           apptReason: !data.reason
         };
