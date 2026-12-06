@@ -1,143 +1,36 @@
-// appointments.js – Appointment data management for CareSync
+// appointments.js – Appointment data management for CareSync (PostgreSQL Backend)
 (function () {
   'use strict';
 
-  const KEY = 'careSyncAppointments';
-  const SEEDED_KEY = 'careSyncAppointmentsSeededV3'; 
   const STATUSES = ['Pending', 'Confirmed', 'Completed', 'Cancelled'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;          
   const OVERLAP_WINDOW_MIN = 15;
 
-  function loadAll() {
+  let appointmentsCache = [];
+
+  window.initAppointments = async function() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(KEY) || '[]');
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (e) { return []; }
-  }
-
-  function saveAll(list) {
-    localStorage.setItem(KEY, JSON.stringify(list));
-  }
-
-  function isoDate(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-
-  function daysFromToday(n) {
-    const d = new Date();
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() + n);
-    return isoDate(d);
-  }
-
-  function nextId(all) {
-    let max = 0;
-    all.forEach((a) => {
-      const n = parseInt(String(a.id).replace(/\D/g, ''), 10);
-      if (!isNaN(n) && n > max) max = n;
-    });
-    return 'A' + String(max + 1).padStart(3, '0');
-  }
-
-  const DEMO_PLAN = [
-    { name: 'John Doe',         offset: -60, time: '09:00', reason: 'Annual check-up and blood pressure review', status: 'Completed' },
-    { name: 'John Doe',         offset: -1,  time: '09:00', reason: 'Hypertension follow-up \u2013 blood pressure review', status: 'Completed' },
-    { name: 'John Doe',         offset: 30,  time: '09:00', reason: 'Quarterly blood pressure check', status: 'Pending' },
-    { name: 'Emily Smith',      offset: -21, time: '10:30', reason: 'Asthma flare-up follow-up', status: 'Completed' },
-    { name: 'Emily Smith',      offset: 0,   time: '11:30', reason: 'Asthma control check and inhaler technique', status: 'Confirmed' },
-    { name: 'Robert Chen',      offset: -90, time: '14:00', reason: 'Diabetes review \u2013 HbA1c 7.2%, diet advice', status: 'Completed' },
-    { name: 'Robert Chen',      offset: 2,   time: '14:00', reason: 'HbA1c review and medication adjustment', status: 'Pending' },
-    { name: 'Sarah Jenkins',    offset: 4,   time: '10:15', reason: 'Annual health maintenance visit', status: 'Cancelled' },
-    { name: 'Sarah Jenkins',    offset: 11,  time: '10:15', reason: 'Annual health check (rescheduled)', status: 'Confirmed' },
-    { name: 'Margaret Okonkwo', offset: -14, time: '08:45', reason: 'Fall risk assessment and knee pain', status: 'Completed' },
-    { name: 'Margaret Okonkwo', offset: 1,   time: '08:45', reason: 'Atrial fibrillation review and anticoagulation check', status: 'Confirmed' },
-    { name: 'Lukas Hoffmann',   offset: -42, time: '17:00', reason: 'Acute ankle injury assessment', status: 'Completed' },
-    { name: 'Lukas Hoffmann',   offset: -3,  time: '16:30', reason: 'Ankle sprain follow-up after physiotherapy', status: 'Completed' },
-    { name: 'Priya Raman',      offset: -28, time: '09:30', reason: 'Antenatal thyroid check (TSH)', status: 'Completed' },
-    { name: 'Priya Raman',      offset: 3,   time: '09:30', reason: 'Thyroid function check in pregnancy', status: 'Pending' },
-    { name: 'Daniel Moreno',    offset: -10, time: '15:00', reason: 'COPD flare-up \u2013 antibiotics and steroids started', status: 'Completed' },
-    { name: 'Daniel Moreno',    offset: 0,   time: '15:00', reason: 'COPD review and inhaler technique', status: 'Confirmed' },
-    { name: 'Daniel Moreno',    offset: 14,  time: '15:00', reason: 'Spirometry and pulmonary rehab referral', status: 'Pending' },
-    { name: 'Aiko Tanaka',      offset: 6,   time: '13:45', reason: 'Allergy action plan review with parent', status: 'Pending' },
-    { name: 'Samuel Adeyemi',   offset: -35, time: '11:00', reason: 'Anxiety assessment, sertraline started', status: 'Completed' },
-    { name: 'Samuel Adeyemi',   offset: 5,   time: '11:00', reason: 'Anxiety and medication follow-up', status: 'Confirmed' }
-  ];
-
-  const GENERIC_VISITS = [
-    ['General consultation and routine bloods', 'Blood test results review'],
-    ['Blood pressure check', 'Blood pressure follow-up'],
-    ['Seasonal allergy symptoms', 'Allergy medication review'],
-    ['Back pain assessment', 'Physiotherapy progress review'],
-    ['Annual health check', 'Vaccination (influenza)'],
-    ['Persistent cough assessment', 'Chest follow-up after antibiotics'],
-    ['Headache and sleep review', 'Medication follow-up']
-  ];
-  const GENERIC_TIMES = ['08:30', '09:15', '10:00', '11:15', '13:30', '14:15', '15:30', '16:15'];
-
-  function seedFor(doctor) {
-    let seeded = [];
-    try { seeded = JSON.parse(localStorage.getItem(SEEDED_KEY) || '[]'); } catch (e) { seeded = []; }
-    if (!Array.isArray(seeded)) seeded = [];
-    if (seeded.includes(doctor.id)) return;
-
-    const patients = window.getAllPatients();
-    if (!patients || patients.length === 0) return; // <--- SAFETY CHECK: Wait for DB to load!
-
-    const all = loadAll();
-    const mine = all.filter((a) => a.doctorId === doctor.id);
-    const busy = new Set(mine.map((a) => a.patientId));   
-    const planned = new Set(DEMO_PLAN.map((s) => s.name));
-    
-    const plan = DEMO_PLAN.slice();
-    patients
-      .filter((p) => !planned.has(p.firstName + ' ' + p.lastName) && !busy.has(p.id))
-      .forEach((p, i) => {
-        const name = p.firstName + ' ' + p.lastName;
-        const time = GENERIC_TIMES[i % GENERIC_TIMES.length];
-        const pair = GENERIC_VISITS[i % GENERIC_VISITS.length];
-        plan.push({ name: name, offset: -(7 + i * 5), time: time, reason: pair[0], status: 'Completed' });
-        plan.push({ name: name, offset: 1 + i * 2, time: time, reason: pair[1], status: i % 3 === 1 ? 'Pending' : 'Confirmed' });
-      });
-      
-    plan.forEach((s) => {
-      const p = patients.find((x) => (x.firstName + ' ' + x.lastName) === s.name);
-      if (!p || busy.has(p.id)) return;
-      const date = daysFromToday(s.offset);
-      if (all.some((a) => a.doctorId === doctor.id && a.date === date && a.time === s.time && a.status !== 'Cancelled' && s.status !== 'Cancelled')) return;
-      all.push({
-        id: nextId(all),
-        doctorId: doctor.id,
-        patientId: p.id,
-        patientName: p.firstName + ' ' + p.lastName,
-        date: date,
-        time: s.time,
-        reason: s.reason,
-        status: s.status,
-        flagged: false,
-        note: '',
-        createdAt: new Date().toISOString()
-      });
-    });
-    saveAll(all);
-    seeded.push(doctor.id);
-    localStorage.setItem(SEEDED_KEY, JSON.stringify(seeded));
-  }
+      appointmentsCache = await window.apiFetchAppointments();
+    } catch (e) {
+      console.error("Failed to fetch appointments", e);
+      appointmentsCache = [];
+    }
+  };
 
   function toMinutes(t) {
     const m = /^(\d{2}):(\d{2})$/.exec(t || '');
     return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : NaN;
   }
 
-  function nearAppointments(all, doctorId, date, time, excludeId) {
+  function nearAppointments(date, time, excludeId) {
     const t = toMinutes(window.formatApptTime(time));
     if (isNaN(t)) return [];
-    return all.filter((a) => {
-      if (a.doctorId !== doctorId || a.status === 'Cancelled' || a.id === excludeId || a.date !== date) return false;
+    return appointmentsCache.filter((a) => {
+      if (a.status === 'Cancelled' || a.id === excludeId || a.date !== date) return false;
       const other = toMinutes(window.formatApptTime(a.time));
       return !isNaN(other) && Math.abs(other - t) < OVERLAP_WINDOW_MIN;
     }).map((a) => {
-      // FIXED: Use synchronous cache instead of async getPatientById
       const p = window.getAllPatients().find(x => x.id === a.patientId);
       return { id: a.id, time: window.formatApptTime(a.time), patient: p ? p.firstName + ' ' + p.lastName : (a.patientName || 'another patient') };
     });
@@ -191,11 +84,9 @@
   };
 
   window.findAppointmentConflicts = function (date, time, excludeId) {
-    const doctor = window.getCurrentDoctor();
-    if (!doctor || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !TIME_RE.test(time || '')) return { exact: [], near: [] };
-    const all = loadAll();
-    const exact = all.filter((a) => a.doctorId === doctor.id && a.status !== 'Cancelled' && a.id !== excludeId && a.date === date && window.formatApptTime(a.time) === time);
-    const near = nearAppointments(all, doctor.id, date, time, excludeId).filter((n) => !exact.some((e) => e.id === n.id));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !TIME_RE.test(time || '')) return { exact: [], near: [] };
+    const exact = appointmentsCache.filter((a) => a.status !== 'Cancelled' && a.id !== excludeId && a.date === date && window.formatApptTime(a.time) === time);
+    const near = nearAppointments(date, time, excludeId).filter((n) => !exact.some((e) => e.id === n.id));
     return { exact: exact, near: near };
   };
   
@@ -223,17 +114,10 @@
   };
 
   window.getAppointments = function () {
-    const doctor = window.getCurrentDoctor();
-    if (!doctor) return [];
-    seedFor(doctor);
-    return loadAll().filter((a) => a.doctorId === doctor.id).sort((a, b) => (a.date + ' ' + a.time).localeCompare(b.date + ' ' + b.time));
+    return appointmentsCache.slice().sort((a, b) => (a.date + ' ' + a.time).localeCompare(b.date + ' ' + b.time));
   };
 
-  window.createAppointment = function (data) {
-    const doctor = window.getCurrentDoctor();
-    if (!doctor) return { ok: false, error: 'You are signed out.' };
-    
-    // FIXED: Use synchronous cache instead of async getPatientById
+  window.createAppointment = async function (data) {
     const patient = window.getAllPatients().find(x => x.id === data.patientId);
     if (!patient) return { ok: false, error: 'Select a patient from your directory.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date || '')) return { ok: false, error: 'Enter a valid date.' };
@@ -242,64 +126,52 @@
     if (!reason) return { ok: false, error: 'Enter a reason for the visit.' };
     const status = STATUSES.includes(data.status) ? data.status : 'Pending';
 
-    window.getAppointments();   
-    const all = loadAll();
-    const clash = all.find((a) => a.doctorId === doctor.id && a.status !== 'Cancelled' && a.date === data.date && a.time === data.time);
+    const clash = appointmentsCache.find((a) => a.status !== 'Cancelled' && a.date === data.date && window.formatApptTime(a.time) === data.time);
     if (clash) return { ok: false, error: 'You already have an appointment on ' + window.formatApptDate(data.date) + ' at ' + window.formatApptTime(data.time) + '.' };
     if (!data.allowOverlap) {
-      const near = nearAppointments(all, doctor.id, data.date, data.time, null);
+      const near = nearAppointments(data.date, data.time, null);
       if (near.length) return { ok: false, conflict: true, conflicts: near, error: overlapMessage(near) };
     }
 
-    const appointment = {
-      id: nextId(all),
-      doctorId: doctor.id,
-      patientId: patient.id,
-      patientName: patient.firstName + ' ' + patient.lastName,
-      date: data.date,
-      time: data.time,
-      reason: reason,
-      status: status,
-      flagged: false,
-      note: '',
-      createdAt: new Date().toISOString()
-    };
-    all.push(appointment);
-    saveAll(all);
-    return { ok: true, appointment: appointment };
+    try {
+      const newAppt = await window.apiCreateAppointment({
+        patientId: data.patientId,
+        date: data.date,
+        time: data.time,
+        reason: reason,
+        status: status
+      });
+      await window.initAppointments();
+      return { ok: true, appointment: newAppt };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Failed to create appointment.' };
+    }
   };
 
-  function patchAppointment(id, patch) {
-    const doctor = window.getCurrentDoctor();
-    if (!doctor) return false;
-    const all = loadAll();
-    const i = all.findIndex((a) => a.id === id && a.doctorId === doctor.id);
-    if (i === -1) return false;
-    all[i] = Object.assign({}, all[i], patch, { id: id, doctorId: all[i].doctorId, updatedAt: new Date().toISOString() });
-    saveAll(all);
-    return true;
-  }
-
-  window.setAppointmentStatus = function (id, status) {
+  window.setAppointmentStatus = async function (id, status) {
     if (!STATUSES.includes(status)) return false;
-    const current = window.getAppointments().find((a) => a.id === id);
+    const current = appointmentsCache.find((a) => a.id === id);
     if (!current) return false;
-    // reopening a cancelled visit must not collide with another visit at the same time
+    
     if (current.status === 'Cancelled' && status !== 'Cancelled' &&
         window.findAppointmentConflicts(current.date, window.formatApptTime(current.time), id).exact.length) return false;
-    return patchAppointment(id, { status: status });
+    try {
+      await window.apiUpdateAppointmentById(id, { status: status });
+      await window.initAppointments();
+      return true;
+    } catch(e) {
+      return false;
+    }
   };
 
-  window.updateAppointment = function (id, data) {
-    const doctor = window.getCurrentDoctor();
-    if (!doctor) return { ok: false, error: 'You are signed out.' };
+  window.updateAppointment = async function (id, data) {
     data = data || {};
-    const all = loadAll();
-    const cur = all.find((a) => a.id === id && a.doctorId === doctor.id);
+    const cur = appointmentsCache.find((a) => a.id === id);
     if (!cur) return { ok: false, error: 'This appointment no longer exists.' };
 
     const reason = String(data.reason == null ? cur.reason : data.reason).trim();
     if (!reason) return { ok: false, error: 'Enter a reason for the visit.' };
+    
     const patch = { reason: reason };
 
     if (data.note !== undefined) {
@@ -308,7 +180,6 @@
       if (note && !cur.flagged) patch.flagged = true;      
     }
 
-    // Completed and cancelled visits can be corrected too (e.g. a mistake while entering them)
     {
       const patientId = data.patientId === undefined ? cur.patientId : data.patientId;
       const patient = window.getAllPatients().find(x => x.id === patientId);
@@ -319,16 +190,21 @@
       if (!TIME_RE.test(time || '')) return { ok: false, error: 'Enter a valid time between 00:00 and 23:59.' };
       const status = data.status === undefined ? cur.status : data.status;
       if (!STATUSES.includes(status)) return { ok: false, error: 'Choose a valid status.' };
-      // a visit that is still to happen must be today or later; completed / cancelled ones may be in the past
-      if ((status === 'Pending' || status === 'Confirmed') && date !== cur.date && date < isoDate(new Date())) {
+      
+      const todayIso = () => {
+        const d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      };
+      
+      if ((status === 'Pending' || status === 'Confirmed') && date !== cur.date && date < todayIso()) {
         return { ok: false, error: 'Choose today or a future date.' };
       }
       const moved = date !== cur.date || time !== window.formatApptTime(cur.time) || cur.status === 'Cancelled';
       if (status !== 'Cancelled' && moved) {
-        const clash = all.find((a) => a.doctorId === doctor.id && a.id !== id && a.status !== 'Cancelled' && a.date === date && window.formatApptTime(a.time) === time);
+        const clash = appointmentsCache.find((a) => a.id !== id && a.status !== 'Cancelled' && a.date === date && window.formatApptTime(a.time) === time);
         if (clash) return { ok: false, error: 'You already have an appointment on ' + window.formatApptDate(date) + ' at ' + time + '.' };
         if (!data.allowOverlap) {
-          const near = nearAppointments(all, doctor.id, date, time, id);
+          const near = nearAppointments(date, time, id);
           if (near.length) return { ok: false, conflict: true, conflicts: near, error: overlapMessage(near) };
         }
       }
@@ -340,14 +216,21 @@
     }
 
     try {
-      if (!patchAppointment(id, patch)) return { ok: false, error: 'This appointment could not be saved.' };
+      await window.apiUpdateAppointmentById(id, patch);
+      await window.initAppointments();
+      return { ok: true, appointment: appointmentsCache.find((a) => a.id === id) };
     } catch (e) {
-      return { ok: false, error: 'The browser storage is full, so nothing was saved.' };
+      return { ok: false, error: e.message || 'This appointment could not be saved.' };
     }
-    return { ok: true, appointment: loadAll().find((a) => a.id === id) };
   };
 
-  window.flagAppointment = function (id, flagged, note) {
-    return patchAppointment(id, { flagged: !!flagged, note: flagged ? String(note || '').trim() : '' });
+  window.flagAppointment = async function (id, flagged, note) {
+    try {
+      await window.apiUpdateAppointmentById(id, { flagged: !!flagged, note: flagged ? String(note || '').trim() : '' });
+      await window.initAppointments();
+      return true;
+    } catch(e) {
+      return false;
+    }
   };
 })();
