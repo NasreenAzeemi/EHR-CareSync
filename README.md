@@ -1,128 +1,110 @@
 # CareSync – Electronic Health Record System
 
-A professional, responsive, and standards-compliant Electronic Health Record (EHR) web application designed specifically from a physician's perspective. Developed for the university course **Application of Health Informatics**.
+A responsive, physician-centred Electronic Health Record (EHR) web application built from scratch for the course **Application of Health Informatics** at **Technische Hochschule Deggendorf (THD)** (Prof. Dr. Mouzhi Ge).
+
+**Team:** Duwage Thakshila Maduwanthi, Nasreen Azeemi, Noor Fajar, Ranveer Kaur Maan, Jeremiah Edem Gafah, Marie Ellen Jaga Manga, and Mariam Abdalla.
 
 ---
 
 ## 🏥 Architecture & Tech Stack
 
-CareSync adheres strictly to core web primitives, delivering an intuitive, reliable clinical interface without heavy JavaScript frameworks or fragile build steps:
+CareSync uses a three-tier full-stack architecture with a Python Flask backend and a PostgreSQL database:
 
-- **HTML5 & Semantic Structure** – Clean, accessible document flow tailored for clinical workflows.
-- **CSS3 & Custom Design Tokens** – Medical Blue theme (`#2563EB`, `#163B65`, `#EFF6FF`) matching modern clinical SaaS design systems.
-- **Bootstrap 5.3+ & Bootstrap Icons** – Responsive grid, modals, accessible form components, and comprehensive iconography.
-- **Vanilla JavaScript (ES6+ Modules)** – Modular, maintainable client-side state handling and reactive UI updates.
-- **Flatpickr Library** – Dedicated JavaScript datepicker for precision clinical date scheduling used for every date field (DOB, appointment date, vaccination date), all displayed as `DD MMM YYYY`.
-- **Client-Side Persistence & Mock API Layer** – Robust `localStorage` engine and async mock REST API module (`js/api.js`) ready for immediate backend integration.
+- **Frontend:** HTML5, CSS3, Bootstrap 5.3+, Bootstrap Icons, Vanilla JavaScript (ES6+), and Flatpickr.
+- **Backend:** Python 3 with Flask (Modular Blueprints: `auth_routes.py`, `patient_routes.py`, `appointment_routes.py`).
+- **Database:** PostgreSQL (via `psycopg` v3) with automatic table creation on startup.
+- **Security:** Password hashing (`werkzeug.security`), signed HTTP-only session cookies, strict doctor-level isolation via parameterized SQL queries (`WHERE doctor_id = %s`), input validation, and login rate limiting.
+- **Image Handling:** Base64 encoding for patient avatars and radiology scans, validated on the backend (JPEG, PNG, WebP) and stored in PostgreSQL.
 
 ---
 
 ## 🚀 Application Structure & Pages
 
 1. **`index.html` (Homepage & Public Portal)**
-   - Healthcare technology brand presentation.
-   - Comprehensive EHR overview, key modules, features, system security, and "About Us" section.
-   - Interactive quick-start links to the Doctor Portal and SUS Evaluation.
+   - EHR overview, clinical modules, system architecture summary, and About Us section.
 
 2. **`auth.html` (Doctor Authentication)**
-   - Doctor login and new practitioner registration.
-   - Password strength evaluation meter with real-time feedback.
-   - Password recovery (forgot password) and registration email confirmation workflows.
-   - Password visibility toggles on all password fields.
+   - Doctor login, new practitioner registration, live password strength meter, password recovery, and email confirmation workflows.
 
 3. **`dashboard.html` (Doctor Clinical Dashboard)**
-   - Personalized clinical greeting and specialty display.
-   - Key patient metric summary cards (Total Patients, Active Cases, Vitals Recorded, Pending Billing).
-   - Real-time patient quick-search and recent patient activity overview.
-   - Direct shortcuts to register new patients or jump to full management tables.
+   - Personalized greeting and live clinical summary cards (Assigned Patients, Allergy Alerts, Vitals Documented, Unpaid Billing) fetched from PostgreSQL.
 
 4. **`appointments.html` (Appointment Schedule)**
-   - Status summary cards (Scheduled, Confirmed, Pending, Cancelled) computed from the doctor's real appointment data. *Scheduled* = open visits (Confirmed + Pending).
-   - "Appointment schedule" card with a live search (patient, reason or date, `Ctrl + K`), a status dropdown and a "Showing X of Y appointments" counter.
-   - Row actions: mark complete, flag / add note, cancel (with confirmation). Completed and Cancelled visits are final.
-   - "New appointment" booking form with validation (patient, future date, time, reason) and double-booking protection.
-   - **Time field:** one 24-hour `HH:MM` field (e.g. `14:30`) with a list of 15-minute slots. Type any valid time (`1430`, `930` and `2:30 PM` are tidied to `14:30` / `09:30`); every time in the system is shown as 24-hour `HH:MM`.
-   - Data lives in `localStorage` key `careSyncAppointments` (`js/appointments.js`), scoped per doctor. Deleting a patient also removes that patient's appointments.
+   - Status summary cards (Scheduled, Confirmed, Pending, Cancelled), live search (`Ctrl + K`), and column filters.
+   - Backed by the PostgreSQL `appointments` table with double-booking prevention and cascade deletion when a patient is removed.
 
-5. **`patients.html` (Patient EHR Records & CRUD Management)**
-   - Comprehensive patient directory with doctor-scoped access.
-   - Live multi-field filtering by Name, Patient ID, Gender, and Blood Group.
-   - Sorting, dynamic table rendering, quick-action toolbars, and Quick View summary modal.
-   - Secure patient record deletion with modal confirmation.
+5. **`patients.html` (Patient EHR Directory & CRUD)**
+   - Doctor-scoped patient directory with multi-field filtering, column sorting, and modal-confirmed record deletion.
 
-6. **`patient-form.html` (Full Clinical EHR Form & Editor)**
-   - Complete 10-section EHR record supporting creation and real-time editing:
-     - **A. Demographics:** Full name, gender radios, native DOB picker, auto-calculated age, avatar photo upload & preview.
-     - **B. Clinical Measurements:** Height, weight, auto-calculated BMI (kg/m²), blood group dropdown.
-     - **C. Allergies:** Interactive checkboxes for common drug and environmental allergens.
-     - **D. Medical History:** Detailed clinical narrative textarea.
-     - **E. Medications:** Current prescription regimen textarea.
-     - **F. Immunizations:** Flatpickr JavaScript datepicker for vaccination dates.
-     - **G. Laboratory Results:** Structured test findings and values.
-     - **H. Radiology Images:** Diagnostic image file upload with immediate clinical preview.
-     - **I. Vital Signs:** Blood pressure, heart rate, temperature, and respiration tracking.
-     - **J. Billing & Invoicing:** Patient statement balances and payment status selectors.
-   - Form actions: Save Patient, Update Record, Reset Form, Cancel and (edit mode only) Delete with confirmation.
-   - Laboratory results: enter one result per line; the patient record shows them as a bulleted list.
+6. **`patient-form.html` (10-Section Clinical EHR Form)**
+   - Create and edit patient records across 10 sections: Demographics, Measurements (auto-calculated Age & BMI), Allergies, Medical History, Medications, Immunizations, Lab Results, Radiology Imaging, Vital Signs, and Billing.
 
-7. **`evaluation.html` (System Usability Scale - SUS)**
-   - Complete 10-item standard SUS psychometric questionnaire (Brooke, 1996).
-   - Real-time SUS score calculator applying official alternating weighting formula ((Odd - 1) + (5 - Even)) * 2.5.
-   - Instant grade (A–F), adjective rating (Poor to Excellent), and percentile benchmark comparison against industry standards (68.0).
+7. **`patient-view.html` (Patient Record Viewer)**
+   - Read-only clinical snapshot with highlighted allergy indicators and full-size image viewing.
 
-### Shared UI behaviour
-
-- **Column filters:** every table header (except the Actions column) has a funnel button that opens a small filter for that column (`js/table-filters.js`). Column filters combine with each page's own search and dropdowns.
-- **Search shortcut:** `Ctrl + K` (`Cmd + K` on Mac) focuses the main search field of the current page.
-- **Placeholders:** hints only. They show the expected format (e.g. `DD MMM YYYY`, `Amount in EUR, e.g. 150`), disappear on focus, and never replace the visible label or validation.
+8. **`evaluation.html` (System Usability Scale – SUS)**
+   - Standard 10-item SUS questionnaire (Brooke, 1996) with automatic score calculation and database persistence in `sus_responses`.
 
 ---
 
-## 🛠️ How to Run the Application Locally
+## 🧠 Backend Capabilities
 
-CareSync requires no build pipelines, compilers, or npm installations. You can run it with any standard HTTP server:
+- **Doctor Accounts & Authentication:** Secure password hashing, signed session cookies, 24-hour email verification tokens, and 1-hour password reset tokens (printed to the backend terminal in the local setup).
+- **Doctor-Scoped Patient CRUD:** Every query enforces `doctor_id` ownership at the database level so doctors can only view, create, edit, or delete their own patients.
+- **Appointment Scheduling:** Tracks Pending, Confirmed, Completed, and Cancelled visits, blocks double-booking (HTTP 409 Conflict), and allows editing completed/cancelled visits to correct accidental status changes.
+- **Doctor Profile Persistence:** Profile updates (name, specialty, phone, bio, avatar) persist to the `doctors` table via `PUT /api/me`.
+- **System Security & Validation:** Rate limiting (blocks after 5 failed login attempts), 8 MB request size cap, strict image format validation, and text length limits.
+- **Self-Building Database:** Starting `app.py` automatically creates the `doctors`, `patients`, `appointments`, and `sus_responses` tables in PostgreSQL.
 
-### Option 1: Python HTTP Server (Recommended)
-Open a terminal in the project directory:
+---
+
+## 🛠️ How to Run Locally
+
+For detailed prerequisites and virtual environment setup, see [backend/README.md](backend/README.md).
+
+### Step 1: Create the Database
+
+1. Open **pgAdmin**, right-click **Databases** → **Create** → **Database...**
+2. Name the database exactly **`caresync_db`** and click **Save** (tables are created automatically on startup).
+
+### Step 2: Configure Environment Variables
+
+1. In the `backend/` folder, create a file named **`.env`**.
+2. Paste the following and replace `YOUR_PASSWORD` with your PostgreSQL password:
+
+```text
+DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@127.0.0.1:5432/caresync_db
+SECRET_KEY=my_super_secret_key_123456789
+FRONTEND_URL=http://127.0.0.1:5500
+FLASK_DEBUG=0
+```
+
+### Step 3: Start the Backend (Flask + PostgreSQL)
+
 ```bash
-# Python 3
-python -m http.server 8000
+cd backend
+
+# Activate virtual environment:
+
+# Windows:
+.\venv\Scripts\activate
+
+# Mac/Linux:
+source venv/bin/activate
+
+pip install -r requirements.txt
+python app.py
 ```
-Then open your browser at:
-```
-http://localhost:8000
-```
 
-### Option 2: VS Code Live Server
-1. Open the project folder in Visual Studio Code.
-2. Install the **Live Server** extension.
-3. Right-click `index.html` and choose **"Open with Live Server"**.
+The API server will run at `http://127.0.0.1:5000`.
 
----
+### Step 4: Start the Frontend
 
-## 🔒 Security & Data Scope Clarifications
+1. Open the root project folder in VS Code.
+2. Right-click `index.html` and select **"Open with Live Server"** (`http://127.0.0.1:5500`).
 
-- **Demo Mode:** In this frontend prototype, data is maintained in the browser's `localStorage` under key `careSyncPatients` and doctor sessions under `careSyncSession`.
-- **Backend Readiness:** Doctor-specific patient isolation and access control lists (ACLs) are architecturally handled via `js/api.js`. In a production environment, authorization headers (JWT/OAuth2) and database foreign keys enforce strict tenant boundaries on the server.
-- **Simulated Credentials:** Passwords are not stored in plaintext; demo login uses client validation simulating a secure authentication handshake.
+### Step 5: First-Time Login
 
----
-
-## 🔌 Backend Integration Blueprint
-
-All data persistence is cleanly decoupled through `js/api.js`. To connect CareSync to a live backend (such as Node.js/Express, Python/FastAPI/Django, or PHP/Laravel):
-
-1. Set `API_BASE_URL` in `js/api.js`:
-   ```javascript
-   const API_BASE_URL = "https://your-ehr-api.com/v1";
-   ```
-2. Replace the simulated `localStorage` handlers with standard `fetch()` calls matching the documented endpoints:
-   - `POST /auth/login`
-   - `POST /auth/register`
-   - `POST /auth/forgot-password`
-   - `POST /auth/verify-email`
-   - `GET /patients`
-   - `GET /patients/:id`
-   - `POST /patients`
-   - `PUT /patients/:id`
-   - `DELETE /patients/:id`
+1. Click **Register** on the website and create a new doctor account.
+2. Copy the **Email Verification Link** printed in the backend terminal and open it in your browser.
+3. Return to the Login page and sign in with your new credentials.
