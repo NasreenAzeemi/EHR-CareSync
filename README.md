@@ -1,6 +1,6 @@
 # CareSync – Electronic Health Record System
 
-A responsive, physician-centred Electronic Health Record (EHR) web application built from scratch for the course **Application of Health Informatics** at **Technische Hochschule Deggendorf (THD)** (Prof. Dr. Mouzhi Ge).
+A responsive, physician-centred Electronic Health Record (EHR) web application built from scratch for the course **Application of Health Informatics** at **Technische Hochschule Deggendorf (THD)**
 
 **Team:** Duwage Thakshila Maduwanthi, Nasreen Azeemi, Noor Fajar, Ranveer Kaur Maan, Jeremiah Edem Gafah, Marie Ellen Jaga Manga, and Mariam Abdalla.
 
