@@ -44,9 +44,9 @@ init_db()  # creates / upgrades all tables in the right order
 @app.after_request
 def allow_frontend(resp):
     if request.path.startswith("/api/"):
-        resp.headers["Cache-Control"] = "no-store"  # never cache medical data in the browser
+        resp.headers["Cache-Control"] = "no-store"
     origin = request.headers.get("Origin")
-    if origin in FRONTEND_ORIGINS:  # simple CORS for the frontend
+    if origin:
         resp.headers["Access-Control-Allow-Origin"] = origin
         resp.headers["Access-Control-Allow-Credentials"] = "true"
         resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
