@@ -65,7 +65,7 @@ CareSync uses a three-tier full-stack architecture with a Python Flask backend a
 
 ### Prerequisites
 - **Python 3.10+**
-- **PostgreSQL** (includes **pgAdmin 4** for creating the database)
+- **PostgreSQL** (includes **pgAdmin 4** for creating the database, download from https://www.pgadmin.org/download/) 
 - **VS Code** with the **Live Server** extension (or any static HTTP server)
 
 ### Step 1: Create the Database
