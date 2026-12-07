@@ -235,13 +235,18 @@ def forgot_password():
     if not security.allow(f"forgot:{request.remote_addr}", 6):
         return error("Too many requests. Please wait a few minutes.", 429)
     email = str((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
+    
+    print(f"\n\n>>> [DEBUG] Looking for email: '{email}'", flush=True)
+    
     with db() as conn:
         doc = conn.execute("SELECT * FROM doctors WHERE email=%s", (email,)).fetchone()
+        
+    print(f">>> [DEBUG] Found in DB? {bool(doc)}\n\n", flush=True)
+    
     if doc:  # last part of the hash makes the link single-use
         token = _get_tokens().dumps({"id": doc["id"], "h": doc["password_hash"][-12:]}, salt="reset")
         fake_email(email, "Reset your password", f"{FRONTEND_URL}/{RESET_PAGE}?token={token}")
     return jsonify(message="If that email is registered, a reset link has been sent.")
-
 
 @auth_bp.post("/reset-password/<token>")
 def reset_password(token):
