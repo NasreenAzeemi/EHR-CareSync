@@ -76,10 +76,10 @@ CareSync uses a three-tier full-stack architecture with a Python Flask backend a
 1. In the `backend/` folder, copy `.env.example` to a new file named **`.env`**.
 2. Update `DATABASE_URL` with your PostgreSQL password:
    ```text
-   DATABASE_URL = postgresql://postgres:YOUR_PASSWORD@127.0.0.1:5432/caresync_db
-   SECRET_KEY = my_super_secret_key_123456789
-   FRONTEND_URL = http://127.0.0.1:5500
-   FLASK_DEBUG = 0
+   DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@127.0.0.1:5432/caresync_db
+   SECRET_KEY=my_super_secret_key_123456789
+   FRONTEND_URL=http://127.0.0.1:5500
+   FLASK_DEBUG=0
    ```
    
 ### Step 3: Start the Backend (Flask + PostgreSQL)
